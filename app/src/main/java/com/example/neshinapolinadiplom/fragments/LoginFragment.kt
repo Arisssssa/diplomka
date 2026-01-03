@@ -41,9 +41,10 @@ class LoginFragment : Fragment() {
             (activity as? MainActivity)?.showRegisterFragment()
         }
 
-        // Обработчик текста "Забыли пароль?"
+        // В методе onViewCreated:
         binding.textForgotPassword.setOnClickListener {
-            Toast.makeText(requireContext(), "Функция восстановления пароля в разработке", Toast.LENGTH_SHORT).show()
+            // Переходим на экран восстановления пароля
+            (activity as? MainActivity)?.showForgotPasswordFragment()
         }
     }
 

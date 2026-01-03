@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.example.neshinapolinadiplom.MenuList.*
 import com.example.neshinapolinadiplom.databinding.ActivityMainBinding
+import com.example.neshinapolinadiplom.fragments.ForgotPasswordFragment
 import com.example.neshinapolinadiplom.fragments.LoginFragment
 import com.example.neshinapolinadiplom.fragments.RegisterFragment
 
@@ -36,11 +37,15 @@ class MainActivity : AppCompatActivity() {
                 when (currentFragment) {
                     is RegisterFragment -> {
                         // Если на экране регистрации - возвращаемся на логин
-                        showFragment(LoginFragment())
+                        showLoginScreen()
                     }
                     is LoginFragment -> {
                         // Если на экране входа - выходим из приложения
                         finish()
+                    }
+                    is ForgotPasswordFragment -> {
+                        // Если на экране восстановления пароля - возвращаемся на логин
+                        showLoginScreen()
                     }
                     else -> {
                         // Для других фрагментов - стандартное поведение
@@ -68,7 +73,7 @@ class MainActivity : AppCompatActivity() {
             isOnLoginScreen = false
         } else {
             // Пользователь не авторизован - показываем экран входа
-            showLoginFragment()
+            showLoginScreen()
             isOnLoginScreen = true
         }
     }
@@ -88,7 +93,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showLoginFragment() {
+    private fun showLoginScreen() {
         binding.bottomNav.visibility = View.GONE
         showFragment(LoginFragment())
         isOnLoginScreen = true
@@ -104,6 +109,19 @@ class MainActivity : AppCompatActivity() {
         isOnLoginScreen = fragment is LoginFragment
     }
 
+    // Перегруженный метод для контроля добавления в стек
+    private fun showFragment(fragment: Fragment, addToBackStack: Boolean) {
+        val transaction = supportFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, fragment)
+
+        if (addToBackStack) {
+            transaction.addToBackStack(null)
+        }
+
+        transaction.commit()
+        isOnLoginScreen = fragment is LoginFragment
+    }
+
     // Метод для перехода на регистрацию
     fun showRegisterFragment() {
         showFragment(RegisterFragment())
@@ -112,16 +130,14 @@ class MainActivity : AppCompatActivity() {
 
     // Метод для возврата на логин
     fun showLoginFromRegister() {
-        // Удаляем регистрацию из стека
-        supportFragmentManager.popBackStack()
-        showFragment(LoginFragment())
+        showFragment(LoginFragment(), false)
         isOnLoginScreen = true
     }
 
     fun onLoginSuccess() {
         // Переход после успешного входа
         showMainInterface()
-        showFragment(HomeFragment())
+        showFragment(HomeFragment(), false)
         isOnLoginScreen = false
     }
 
@@ -130,7 +146,17 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("user_session", MODE_PRIVATE).edit().clear().apply()
         // Очищаем стек фрагментов
         supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
-        showLoginFragment()
+        showLoginScreen()
         isOnLoginScreen = true
+    }
+
+    // Метод для перехода на восстановление пароля
+    fun showForgotPasswordFragment() {
+        showFragment(ForgotPasswordFragment(), true)
+    }
+
+    // Метод для возврата на логин из восстановления пароля
+    fun showLoginFromForgotPassword() {
+        showFragment(LoginFragment(), false)
     }
 }
