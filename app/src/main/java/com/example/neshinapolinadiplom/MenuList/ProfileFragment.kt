@@ -1,19 +1,18 @@
 package com.example.neshinapolinadiplom.MenuList
 
-import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.example.neshinapolinadiplom.Database
 import com.example.neshinapolinadiplom.MainActivity
-import com.example.neshinapolinadiplom.R // ✅ Добавлен импорт R
+import com.example.neshinapolinadiplom.R
+import com.example.neshinapolinadiplom.SessionManager
 import com.example.neshinapolinadiplom.databinding.FragmentProfileBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,11 +23,7 @@ class ProfileFragment : Fragment() {
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentProfileBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -36,16 +31,44 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Получаем user_id из сессии
-        val prefs = requireActivity().getSharedPreferences("user_session", Context.MODE_PRIVATE)
-        val userId = prefs.getInt("user_id", -1)
+        binding.btnLogout.setOnClickListener {
+            showLogoutDialog()
+        }
+
+        loadProfileData()
+    }
+
+    private fun showLogoutDialog() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Выход")
+            .setMessage("Вы действительно хотите выйти из аккаунта?")
+            .setPositiveButton("Выйти") { dialog, _ ->
+                dialog.dismiss()
+                performLogout()
+            }
+            .setNegativeButton("Отмена") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun performLogout() {
+        // Очищаем сессию
+        SessionManager.clearSession(requireContext())
+
+        // Переходим на экран входа
+        (activity as? MainActivity)?.onLogout()
+    }
+
+    private fun loadProfileData() {
+        val userId = SessionManager.getUserId(requireContext())
 
         if (userId == -1) {
-            Toast.makeText(context, "Ошибка сессии", Toast.LENGTH_SHORT).show()
+            // Сессия невалидна - выходим
+            performLogout()
             return
         }
 
-        // Загружаем данные в фоне
         lifecycleScope.launch(Dispatchers.IO) {
             var profile: ProfileData? = null
             try {
@@ -87,39 +110,39 @@ class ProfileFragment : Fragment() {
 
             withContext(Dispatchers.Main) {
                 if (profile != null) {
-                    val fullName = "${profile.lastName} ${profile.firstName} ${profile.middleName}".trim()
-                    binding.textFullName.text = if (fullName.isEmpty()) profile.login else fullName
-                    binding.textPosition.text = profile.position
-                    binding.textRole.text = profile.role
-                    binding.textLogin.text = "Логин: ${profile.login}"
-                    binding.textEmail.text = "Email: ${profile.email}"
-                    binding.textPhone.text = "Телефон: ${profile.phone}"
-                    binding.textDepartment.text = "Отдел: ${profile.department}"
-
-                    // Загрузка аватара
-                    if (profile.avatarUrl.isNotEmpty()) {
-                        Glide.with(this@ProfileFragment)
-                            .load(profile.avatarUrl)
-                            .placeholder(R.drawable.ic_user)
-                            .into(binding.imageAvatar)
-                    }
+                    displayProfileData(profile)
                 } else {
-                    binding.textFullName.text = "Ошибка загрузки"
+                    // Если данные не загрузились, показываем базовую информацию
+                    displayBasicInfo()
                 }
-            }
- // Обработка кнопки выхода
-            binding.btnLogout.setOnClickListener {
-                // Очищаем сессию
-                val prefs = requireActivity().getSharedPreferences("user_session", Context.MODE_PRIVATE)
-                prefs.edit().clear().apply()
-
-                // Переход на авторизацию
-                val intent = Intent(requireContext(), MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                startActivity(intent)
             }
         }
+    }
+
+    private fun displayProfileData(profile: ProfileData) {
+        val fullName = "${profile.lastName} ${profile.firstName} ${profile.middleName}".trim()
+        binding.textFullName.text = if (fullName.isEmpty()) profile.login else fullName
+        binding.textPosition.text = profile.position
+        binding.textRole.text = profile.role
+        binding.textLogin.text = "Логин: ${profile.login}"
+        binding.textEmail.text = "Email: ${profile.email}"
+        binding.textPhone.text = "Телефон: ${profile.phone}"
+        binding.textDepartment.text = "Отдел: ${profile.department}"
+
+        if (profile.avatarUrl.isNotEmpty()) {
+            Glide.with(this@ProfileFragment)
+                .load(profile.avatarUrl)
+                .placeholder(R.drawable.ic_user)
+                .error(R.drawable.ic_user)
+                .into(binding.imageAvatar)
+        }
+    }
+
+    private fun displayBasicInfo() {
+        val login = SessionManager.getUserLogin(requireContext())
+        binding.textFullName.text = login
+        binding.textLogin.text = "Логин: $login"
+        binding.textPosition.text = "Должность не указана"
     }
 
     override fun onDestroyView() {

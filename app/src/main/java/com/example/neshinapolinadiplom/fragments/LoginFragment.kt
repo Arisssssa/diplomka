@@ -1,58 +1,59 @@
 package com.example.neshinapolinadiplom.fragments
-//АВТОРИЗАЦИЯ
 
-
-import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.Toast
-import androidx.compose.material3.Button
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.example.neshinapolinadiplom.DashboardActivity
 import com.example.neshinapolinadiplom.Database
+import com.example.neshinapolinadiplom.MainActivity
 import com.example.neshinapolinadiplom.R
+import com.example.neshinapolinadiplom.SessionManager
 import com.example.neshinapolinadiplom.hashPassword
-import com.google.android.material.textfield.TextInputEditText
+import com.example.neshinapolinadiplom.databinding.FragmentLoginBinding
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.sql.DriverManager
 
 class LoginFragment : Fragment() {
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
-        return inflater.inflate(R.layout.fragment_login, container, false)
+
+    private var _binding: FragmentLoginBinding? = null
+    private val binding get() = _binding!!
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentLoginBinding.inflate(inflater, container, false)
+        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val btnLogin = view.findViewById<Button>(R.id.buttonLogin)
-        val etLogin = view.findViewById<TextInputEditText>(R.id.editTextLogin)
-        val etPassword = view.findViewById<TextInputEditText>(R.id.editTextPassword)
-
-        btnLogin.setOnClickListener {
-            val login = etLogin.text.toString().trim()
-            val password = etPassword.text.toString()
+        binding.buttonLogin.setOnClickListener {
+            val login = binding.editTextLogin.text.toString().trim()
+            val password = binding.editTextPassword.text.toString()
 
             if (login.isEmpty() || password.isEmpty()) {
-                // Показать ошибку
+                showSnackbar("Введите логин и пароль")
                 return@setOnClickListener
             }
 
-            // Запуск в фоне!
+            binding.buttonLogin.isEnabled = false
+          //  binding.progressBar.visibility = View.VISIBLE
+
             lifecycleScope.launch(Dispatchers.IO) {
                 var success = false
-                var userRole = -1
+                var userId = -1
+                var roleId = -1
+                var userLogin = ""
+                var email = ""
 
                 try {
                     val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
                     val stmt = conn.prepareStatement(
-                        "SELECT id, password_hash, role_id FROM users WHERE login = ? OR email = ?"
+                        "SELECT id, password_hash, role_id, login, email FROM users WHERE login = ? OR email = ?"
                     )
                     stmt.setString(1, login)
                     stmt.setString(2, login)
@@ -60,19 +61,12 @@ class LoginFragment : Fragment() {
 
                     if (rs.next()) {
                         val storedHash = rs.getString("password_hash")
-                        val inputHash = hashPassword(password) // ваша функция хэширования
-
-                        if (inputHash == storedHash) {
+                        if (hashPassword(password) == storedHash) {
                             success = true
-                            userRole = rs.getInt("role_id")
-                            // Сохраняем в SharedPreferences
-                            val prefs = requireActivity().getSharedPreferences("user_session", Context.MODE_PRIVATE)
-                            prefs.edit()
-                                .putBoolean("is_logged_in", true)
-                                .putInt("user_id", rs.getInt("id"))
-                                .putInt("role_id", userRole)
-                                .putString("login", login)
-                                .apply()
+                            userId = rs.getInt("id")
+                            roleId = rs.getInt("role_id")
+                            userLogin = rs.getString("login")
+                            email = rs.getString("email") ?: ""
                         }
                     }
                     conn.close()
@@ -81,16 +75,40 @@ class LoginFragment : Fragment() {
                 }
 
                 withContext(Dispatchers.Main) {
+                    binding.buttonLogin.isEnabled = true
+                   // binding.progressBar.visibility = View.GONE
+
                     if (success) {
-                        // Переход в главное меню
-                        val intent = Intent(requireContext(), DashboardActivity::class.java)
-                        startActivity(intent)
-                        requireActivity().finish()
+                        // Сохраняем сессию
+                        requireContext().let { context ->
+                            SessionManager.saveSession(
+                                context = context,
+                                userId = userId,
+                                roleId = roleId,
+                                login = userLogin,
+                                email = email
+                            )
+                        }
+
+                        // Переходим в основное приложение
+                        (activity as? MainActivity)?.onLoginSuccess()
                     } else {
-                        Toast.makeText(requireContext(), "Неверный логин или пароль", Toast.LENGTH_SHORT).show()
+                        showSnackbar("Неверный логин или пароль")
                     }
                 }
             }
         }
+    }
+
+    private fun showSnackbar(message: String) {
+        // Используем Snackbar вместо Toast для избежания лимита
+        view?.let {
+            Snackbar.make(it, message, Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }
