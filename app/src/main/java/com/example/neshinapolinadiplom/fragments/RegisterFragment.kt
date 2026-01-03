@@ -1,5 +1,4 @@
 package com.example.neshinapolinadiplom.fragments
-//РЕГИСТРАЦИЯ
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -8,78 +7,145 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.findNavController
 import com.example.neshinapolinadiplom.R
 import com.example.neshinapolinadiplom.hashPassword
 import com.example.neshinapolinadiplom.Database
+import com.example.neshinapolinadiplom.MainActivity
+import com.example.neshinapolinadiplom.databinding.FragmentRegisterBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.sql.Connection
 import java.sql.DriverManager
 
 class RegisterFragment : Fragment() {
+
+    private var _binding: FragmentRegisterBinding? = null
+    private val binding get() = _binding!!
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        return inflater.inflate(R.layout.fragment_register, container, false)
+    ): View {
+        _binding = FragmentRegisterBinding.inflate(inflater, container, false)
+        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val btnRegister = view.findViewById<View>(R.id.btnRegister)
-        val etLogin = view.findViewById<View>(R.id.editTextLogin) as com.google.android.material.textfield.TextInputEditText
-        val etEmail = view.findViewById<View>(R.id.editTextEmail) as com.google.android.material.textfield.TextInputEditText
-        val etPassword = view.findViewById<View>(R.id.editTextPassword) as com.google.android.material.textfield.TextInputEditText
-        val etFirstName = view.findViewById<View>(R.id.editTextFirstName) as com.google.android.material.textfield.TextInputEditText
-        val etLastName = view.findViewById<View>(R.id.editTextLastName) as com.google.android.material.textfield.TextInputEditText
+        // Обработчик кнопки регистрации
+        binding.btnRegister.setOnClickListener {
+            performRegistration()
+        }
 
-        btnRegister.setOnClickListener {
-            val login = etLogin.text.toString().trim()
-            val email = etEmail.text.toString().trim()
-            val password = etPassword.text.toString()
-            val firstName = etFirstName.text.toString().trim()
-            val lastName = etLastName.text.toString().trim()
+        // Проверяем, какой TextView использовать
+        val textBackToLogin = binding.textBackToLogin ?: binding.textLoginLink
 
-            if (login.isEmpty() || email.isEmpty() || password.isEmpty() || firstName.isEmpty() || lastName.isEmpty()) {
-                Toast.makeText(requireContext(), "Заполните все поля", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
+        // Обработчик текста "Уже есть аккаунт? Войти"
+        textBackToLogin.setOnClickListener {
+            returnToLogin()
+        }
 
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+        // Если есть второй TextView для входа (textLoginLink), тоже настраиваем его
+        binding.textLoginLink?.setOnClickListener {
+            returnToLogin()
+        }
+    }
+
+    private fun returnToLogin() {
+        // Возвращаемся на экран авторизации
+        (activity as? MainActivity)?.showLoginFromRegister()
+    }
+
+    private fun performRegistration() {
+        val login = binding.editTextLogin.text.toString().trim()
+        val email = binding.editTextEmail.text.toString().trim()
+        val password = binding.editTextPassword.text.toString()
+        val firstName = binding.editTextFirstName.text.toString().trim()
+        val lastName = binding.editTextLastName.text.toString().trim()
+
+        // Валидация полей
+        if (login.isEmpty() || email.isEmpty() || password.isEmpty() || firstName.isEmpty() || lastName.isEmpty()) {
+            Toast.makeText(requireContext(), "Заполните все поля", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!isValidEmail(email)) {
+            Toast.makeText(requireContext(), "Введите корректный email", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (password.length < 6) {
+            Toast.makeText(requireContext(), "Пароль должен содержать минимум 6 символов", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        binding.btnRegister.isEnabled = false
+        // Показываем индикатор загрузки, если есть
+        binding.progressBar?.visibility = View.VISIBLE
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            var success = false
+            var message = "Ошибка регистрации"
+
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                // Проверяем, нет ли уже такого логина или email
+                val checkStmt = conn.prepareStatement(
+                    "SELECT id FROM users WHERE login = ? OR email = ?"
+                )
+                checkStmt.setString(1, login)
+                checkStmt.setString(2, email)
+                val rs = checkStmt.executeQuery()
+
+                if (rs.next()) {
+                    message = "Логин или email уже заняты"
+                } else {
+                    // Создаем нового пользователя
                     val stmt = conn.prepareStatement(
-                        "INSERT INTO users (login, email, password_hash, first_name, last_name, role_id, avatar_url, is_active) VALUES (?, ?, ?, ?, ?, 4, ?, 1)"
+                        "INSERT INTO users (login, email, password_hash, first_name, last_name, role_id, is_active) VALUES (?, ?, ?, ?, ?, 4, 1)"
                     )
                     stmt.setString(1, login)
                     stmt.setString(2, email)
                     stmt.setString(3, hashPassword(password))
                     stmt.setString(4, firstName)
                     stmt.setString(5, lastName)
-                    stmt.setString(6, "https://via.placeholder.com/100") // заглушка аватара
 
                     val rows = stmt.executeUpdate()
-                    conn.close()
 
-                    withContext(Dispatchers.Main) {
-                        if (rows > 0) {
-                            Toast.makeText(requireContext(), "Регистрация успешна!", Toast.LENGTH_SHORT).show()
-                            view.findNavController().popBackStack() // вернуться на экран входа
-                        } else {
-                            Toast.makeText(requireContext(), "Ошибка регистрации", Toast.LENGTH_SHORT).show()
-                        }
+                    if (rows > 0) {
+                        success = true
+                        message = "Регистрация успешна!"
                     }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(requireContext(), "Ошибка подключения", Toast.LENGTH_SHORT).show()
-                    }
+                }
+                conn.close()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                message = "Ошибка подключения к базе данных"
+            }
+
+            withContext(Dispatchers.Main) {
+                binding.btnRegister.isEnabled = true
+                binding.progressBar?.visibility = View.GONE
+
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+
+                if (success) {
+                    // Возвращаемся на экран входа
+                    returnToLogin()
                 }
             }
         }
+    }
+
+    private fun isValidEmail(email: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }

@@ -5,5 +5,5 @@
         <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
     </style>
 
-    <style name="Theme.NeshinaPolinaDiplom" parent="Base.Theme.NeshinaPolinaDiplom" />
+
 </resources>

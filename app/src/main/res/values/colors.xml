@@ -1,12 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Основные цвета -->
+    <color name="purple_200">#FFBB86FC</color>
+    <color name="purple_500">#FF6200EE</color>
+    <color name="purple_700">#FF3700B3</color>
+    <color name="teal_200">#FF03DAC5</color>
+    <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
+    <!-- Существующие цвета -->
     <color name="background">#1E1E2E</color>
     <color name="card_bg">#2A2A3C</color>
     <color name="accent_orange">#FF9234</color>
     <color name="accent_light">#FFB74D</color>
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#B0B0B0</color>
+
+    <!-- Цвета для регистрации -->
+    <color name="color_orange_primary">#FF6D00</color>
+    <color name="color_orange_secondary">#FF9800</color>
+    <color name="color_orange_light">#FFB74D</color>
+    <color name="color_orange_hint">#FFCC80</color>
+    <color name="color_blue_primary">#2196F3</color>
+    <color name="color_blue_secondary">#03A9F4</color>
+
+    <!-- Фоновые цвета -->
+    <color name="background_dark">#121212</color>
+    <color name="background_card">#2A2A2A</color>
+    <color name="background_secondary">#1E1E2E</color>
+
+    <!-- Текст -->
+    <color name="text_hint">#A0A0A0</color>
+    <color name="text_disabled">#808080</color>
+
+    <!-- Статусные цвета -->
+    <color name="error">#FF5252</color>
+    <color name="success">#4CAF50</color>
+    <color name="warning">#FFC107</color>
+
+    <!-- Дополнительные -->
+    <color name="divider">#404040</color>
+    <color name="transparent">#00000000</color>
 </resources>
