@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    id("kotlin-kapt")
 }
 
 android {
@@ -36,6 +37,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        dataBinding = true
     }
 }
 
@@ -47,6 +49,7 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.material3.android)
+    implementation(libs.androidx.swiperefreshlayout)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -57,7 +60,6 @@ dependencies {
     implementation("androidx.navigation:navigation-fragment-ktx:2.7.7")
     implementation("androidx.navigation:navigation-ui-ktx:2.7.7")
     implementation("de.hdodenhof:circleimageview:3.1.0")
-    implementation("com.github.bumptech.glide:glide:4.16.0")
 
     // MySQL connector - исключаем конфликтную зависимость
     implementation("mysql:mysql-connector-java:5.1.49") {
@@ -67,13 +69,23 @@ dependencies {
     // Явно добавляем совместимую версию Guava
     implementation("com.google.guava:guava:31.0.1-android")
 
-    // Корректируем material версию для совместимости
-    constraints {
-        implementation("com.google.android.material:material") {
-            version {
-                require("1.10.0")
-                reject("1.9.0")  // если есть старая версия
-            }
-        }
-    }
+    // Для загрузки изображений (Glide) - только один раз
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
+
+    // Для работы с медиафайлами
+    implementation("androidx.activity:activity-ktx:1.8.0")
+
+    // Для видео
+    implementation("com.google.android.exoplayer:exoplayer:2.19.1")
+    implementation("com.google.android.exoplayer:exoplayer-ui:2.19.1")
+
+    // Для работы с камерой и галереей - используем упрощенный подход без проблемных зависимостей
+    // Вместо com.github.dhaval2404:imagepicker используем нативные средства Android
+
+    // Для разрешений
+    implementation("com.guolindev.permissionx:permissionx:1.7.1")
+
+    // Корутины
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }

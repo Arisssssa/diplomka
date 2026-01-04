@@ -42,4 +42,7 @@
     <!-- Дополнительные -->
     <color name="divider">#404040</color>
     <color name="transparent">#00000000</color>
+
+    <color name="red">#FF0000</color>
+    <color name="gray">#808080</color>
 </resources>

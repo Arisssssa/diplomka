@@ -65,11 +65,15 @@ class LoginFragment : Fragment() {
             var roleId = -1
             var userLogin = ""
             var email = ""
+            var firstName = ""
+            var lastName = ""
 
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+                // Получаем все данные пользователя, включая ФИО
                 val stmt = conn.prepareStatement(
-                    "SELECT id, password_hash, role_id, login, email FROM users WHERE login = ? OR email = ?"
+                    "SELECT id, password_hash, role_id, login, email, first_name, last_name " +
+                            "FROM users WHERE login = ? OR email = ?"
                 )
                 stmt.setString(1, login)
                 stmt.setString(2, login)
@@ -83,6 +87,8 @@ class LoginFragment : Fragment() {
                         roleId = rs.getInt("role_id")
                         userLogin = rs.getString("login")
                         email = rs.getString("email") ?: ""
+                        firstName = rs.getString("first_name") ?: ""
+                        lastName = rs.getString("last_name") ?: ""
                     }
                 }
                 conn.close()
@@ -94,7 +100,7 @@ class LoginFragment : Fragment() {
                 binding.buttonLogin.isEnabled = true
 
                 if (success) {
-                    // Сохраняем сессию
+                    // Сохраняем сессию с ФИО
                     val prefs = requireActivity().getSharedPreferences("user_session", MODE_PRIVATE)
                     prefs.edit()
                         .putBoolean("is_logged_in", true)
@@ -102,6 +108,8 @@ class LoginFragment : Fragment() {
                         .putInt("role_id", roleId)
                         .putString("login", userLogin)
                         .putString("email", email)
+                        .putString("first_name", firstName)
+                        .putString("last_name", lastName)
                         .apply()
 
                     // Переходим в основное приложение
