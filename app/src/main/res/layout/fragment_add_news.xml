@@ -2,6 +2,7 @@
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_dark">
@@ -39,6 +40,17 @@
                 app:layout_constraintEnd_toStartOf="@+id/btnPublish"
                 app:layout_constraintStart_toEndOf="@id/btnBack"
                 app:layout_constraintTop_toTopOf="parent" />
+
+
+            <!-- Добавь это в твой макет где хочешь кнопку -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddMedia"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📷 Добавить фото/видео"
+                android:layout_margin="16dp"
+                tools:ignore="MissingConstraints" />
+
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPublish"

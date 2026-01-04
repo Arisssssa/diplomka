@@ -66,4 +66,7 @@
         app:layout_anchorGravity="bottom|end"
         app:tint="@android:color/white" />
 
+    <!-- В самом конце файла, перед закрывающим тегом -->
+
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

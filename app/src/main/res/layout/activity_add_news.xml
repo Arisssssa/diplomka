@@ -19,7 +19,7 @@
             android:background="@color/background_card"
             app:title="Новый пост"
             app:titleTextColor="@color/text_primary"
-             />
+            />
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -90,7 +90,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/inputContent" />
 
-            <!-- Блок добавления фото -->
+            <!-- Блок добавления медиа -->
             <TextView
                 android:id="@+id/textAddPhoto"
                 android:layout_width="0dp"
@@ -109,7 +109,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Чтобы загружать снимки с устройства, разрешите приложению доступ"
+                android:text="Чтобы загружать фото и видео с устройства, разрешите приложению доступ"
                 android:textColor="@color/text_secondary"
                 android:textSize="14sp"
                 app:layout_constraintEnd_toEndOf="parent"
@@ -137,7 +137,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Добавить фото"
+                android:text="Добавить фото/видео"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/btnSetupAccess" />
@@ -160,12 +160,29 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
+                    <!-- ImageView для фото -->
                     <ImageView
                         android:id="@+id/imagePreview"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:scaleType="centerCrop"
                         android:src="@drawable/placeholder_image" />
+
+                    <!-- VideoView для видео -->
+                    <VideoView
+                        android:id="@+id/videoPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone" />
+
+                    <!-- Иконка воспроизведения видео -->
+                    <ImageView
+                        android:id="@+id/videoPlayIcon"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:layout_centerInParent="true"
+                        android:visibility="gone"
+                        android:padding="8dp" />
 
                     <com.google.android.material.floatingactionbutton.FloatingActionButton
                         android:id="@+id/btnRemovePhoto"
@@ -175,11 +192,28 @@
                         android:layout_alignParentTop="true"
                         android:layout_margin="8dp"
                         app:backgroundTint="@color/error"
-                        app:tint="@android:color/white" />
+                        app:tint="@android:color/white"
+                        />
 
                 </RelativeLayout>
 
             </androidx.cardview.widget.CardView>
+
+            <!-- Кнопка воспроизведения видео -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPlayVideo"
+                style="@style/ButtonOrange"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="▶ Воспроизвести видео"
+                android:visibility="gone"
+                app:backgroundTint="@android:color/transparent"
+                app:strokeColor="@color/color_orange_primary"
+                app:strokeWidth="1dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/cardImagePreview" />
 
             <!-- Кнопка публикации -->
             <com.google.android.material.button.MaterialButton
@@ -195,7 +229,7 @@
                 app:iconGravity="textStart"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/cardImagePreview" />
+                app:layout_constraintTop_toBottomOf="@id/btnPlayVideo" />
 
             <ProgressBar
                 android:id="@+id/progressBar"
