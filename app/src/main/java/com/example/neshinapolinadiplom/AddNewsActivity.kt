@@ -10,13 +10,14 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterInside
+import com.bumptech.glide.request.RequestOptions
 import com.example.neshinapolinadiplom.databinding.ActivityAddNewsBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,8 @@ class AddNewsActivity : AppCompatActivity() {
     ) { success ->
         val photoUri = currentPhotoUri
         if (success && photoUri != null) {
+            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            mediaTypes.clear()
             selectedMediaUris.add(photoUri)
             mediaTypes[photoUri] = "image"
             showMediaPreview(photoUri, "image")
@@ -57,6 +60,8 @@ class AddNewsActivity : AppCompatActivity() {
     ) { success ->
         val videoUri = currentPhotoUri
         if (success && videoUri != null) {
+            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            mediaTypes.clear()
             selectedMediaUris.add(videoUri)
             mediaTypes[videoUri] = "video"
             showMediaPreview(videoUri, "video")
@@ -70,6 +75,8 @@ class AddNewsActivity : AppCompatActivity() {
         ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
+            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            mediaTypes.clear()
             val mimeType = getMimeType(it)
             selectedMediaUris.add(it)
             mediaTypes[it] = mimeType
@@ -84,6 +91,8 @@ class AddNewsActivity : AppCompatActivity() {
         ActivityResultContracts.GetMultipleContents()
     ) { uris ->
         if (uris.isNotEmpty()) {
+            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            mediaTypes.clear()
             uris.forEach { uri ->
                 val mimeType = getMimeType(uri)
                 selectedMediaUris.add(uri)
@@ -98,8 +107,9 @@ class AddNewsActivity : AppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val allGranted = permissions.values.all { it }
+
         if (allGranted) {
-            Toast.makeText(this, "Все разрешения предоставлены!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Разрешения предоставлены!", Toast.LENGTH_SHORT).show()
         } else {
             val deniedPermissions = permissions.filter { !it.value }.keys
             if (deniedPermissions.any { shouldShowRequestPermissionRationale(it) }) {
@@ -116,7 +126,6 @@ class AddNewsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupUI()
-        checkAndRequestPermissions()
     }
 
     private fun setupUI() {
@@ -141,6 +150,7 @@ class AddNewsActivity : AppCompatActivity() {
             binding.btnRemovePhoto.isVisible = false
             binding.videoPreview.isVisible = false
             binding.imagePreview.isVisible = true
+            binding.btnPlayVideo.isVisible = false
         }
 
         binding.btnSetupAccess.setOnClickListener {
@@ -151,14 +161,13 @@ class AddNewsActivity : AppCompatActivity() {
             val currentUri = selectedMediaUris.firstOrNull()
             if (currentUri != null && mediaTypes[currentUri] == "video") {
                 playVideo(currentUri)
+            } else {
+                Toast.makeText(this, "Видео не выбрано", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     private fun showMediaSelectionDialog() {
-        val hasCameraPermission = hasPermission(Manifest.permission.CAMERA)
-        val hasStoragePermission = hasStoragePermission()
-
         MaterialAlertDialogBuilder(this)
             .setTitle("Добавить медиа")
             .setItems(arrayOf(
@@ -170,35 +179,10 @@ class AddNewsActivity : AppCompatActivity() {
                 "❌ Отмена"
             )) { _, which ->
                 when (which) {
-                    0 -> {
-                        if (hasCameraPermission) openCamera() else {
-                            Toast.makeText(this, "Нужно разрешение для камеры", Toast.LENGTH_SHORT).show()
-                            requestPermissionsLauncher.launch(arrayOf(Manifest.permission.CAMERA))
-                        }
-                    }
-                    1 -> {
-                        if (hasCameraPermission && hasPermission(Manifest.permission.RECORD_AUDIO)) {
-                            openVideoCamera()
-                        } else {
-                            Toast.makeText(this, "Нужны разрешения для камеры и микрофона", Toast.LENGTH_SHORT).show()
-                            requestPermissionsLauncher.launch(arrayOf(
-                                Manifest.permission.CAMERA,
-                                Manifest.permission.RECORD_AUDIO
-                            ))
-                        }
-                    }
-                    2 -> {
-                        if (hasStoragePermission) openGalleryForImages() else {
-                            Toast.makeText(this, "Нужно разрешение для доступа к хранилищу", Toast.LENGTH_SHORT).show()
-                            requestStoragePermissions()
-                        }
-                    }
-                    3 -> {
-                        if (hasStoragePermission) openGalleryForMultiple() else {
-                            Toast.makeText(this, "Нужно разрешение для доступа к хранилищу", Toast.LENGTH_SHORT).show()
-                            requestStoragePermissions()
-                        }
-                    }
+                    0 -> handleCameraAction { openCamera() }
+                    1 -> handleVideoCameraAction()
+                    2 -> handleGalleryAction { openGalleryForImages() }
+                    3 -> handleGalleryAction { openGalleryForMultiple() }
                     4 -> showUrlInputDialog()
                     // 5 - Отмена
                 }
@@ -206,26 +190,131 @@ class AddNewsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun openCamera() {
-        val photoFile = createImageFile()
-        val photoUri = FileProvider.getUriForFile(
-            this,
-            "${packageName}.provider",
-            photoFile
+    private fun handleCameraAction(action: () -> Unit) {
+        showCameraPermissionDialog(
+            "Для съемки фото нужно разрешение на использование камеры",
+            action
         )
-        currentPhotoUri = photoUri
-        cameraLauncher.launch(photoUri)
+    }
+
+    private fun handleVideoCameraAction() {
+        showVideoCameraPermissionDialog()
+    }
+
+    private fun handleGalleryAction(action: () -> Unit) {
+        if (hasStoragePermission()) {
+            action()
+        } else {
+            showStoragePermissionDialog(
+                "Для выбора файлов из галереи нужно разрешение на доступ к файлам",
+                action
+            )
+        }
+    }
+
+    private fun showCameraPermissionDialog(message: String, action: () -> Unit) {
+        if (hasPermission(Manifest.permission.CAMERA)) {
+            action()
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Разрешение на камеру")
+                .setMessage(message)
+                .setPositiveButton("Предоставить") { _, _ ->
+                    requestPermissionsLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                    // После запроса разрешения нужно будет снова нажать кнопку
+                    Toast.makeText(this, "После предоставления разрешения нажмите кнопку снова", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+    }
+
+    private fun showVideoCameraPermissionDialog() {
+        val neededPermissions = mutableListOf<String>()
+
+        if (!hasPermission(Manifest.permission.CAMERA)) {
+            neededPermissions.add(Manifest.permission.CAMERA)
+        }
+        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            neededPermissions.add(Manifest.permission.RECORD_AUDIO)
+        }
+
+        if (neededPermissions.isEmpty()) {
+            openVideoCamera()
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Разрешения для видео")
+                .setMessage("Для записи видео нужно разрешение на использование камеры и микрофона")
+                .setPositiveButton("Предоставить") { _, _ ->
+                    requestPermissionsLauncher.launch(neededPermissions.toTypedArray())
+                    Toast.makeText(this, "После предоставления разрешений нажмите кнопку снова", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+    }
+
+    private fun showStoragePermissionDialog(message: String, action: () -> Unit) {
+        val storagePermissions = getStoragePermissionArray()
+        if (storagePermissions.isEmpty() || hasStoragePermission()) {
+            action()
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Доступ к файлам")
+                .setMessage(message)
+                .setPositiveButton("Предоставить") { _, _ ->
+                    requestPermissionsLauncher.launch(storagePermissions)
+                    Toast.makeText(this, "После предоставления разрешения нажмите кнопку снова", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+    }
+
+    private fun openCamera() {
+        if (!hasPermission(Manifest.permission.CAMERA)) {
+            Toast.makeText(this, "Разрешение на камеру не предоставлено", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            val photoFile = createImageFile()
+            val photoUri = FileProvider.getUriForFile(
+                this,
+                "${packageName}.provider",
+                photoFile
+            )
+            currentPhotoUri = photoUri
+            cameraLauncher.launch(photoUri)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Ошибка при создании файла: ${e.message}", Toast.LENGTH_SHORT).show()
+            e.printStackTrace()
+        }
     }
 
     private fun openVideoCamera() {
-        val videoFile = createVideoFile()
-        val videoUri = FileProvider.getUriForFile(
-            this,
-            "${packageName}.provider",
-            videoFile
-        )
-        currentPhotoUri = videoUri
-        videoCameraLauncher.launch(videoUri)
+        if (!hasPermission(Manifest.permission.CAMERA)) {
+            Toast.makeText(this, "Разрешение на камеру не предоставлено", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            Toast.makeText(this, "Разрешение на микрофон не предоставлено", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            val videoFile = createVideoFile()
+            val videoUri = FileProvider.getUriForFile(
+                this,
+                "${packageName}.provider",
+                videoFile
+            )
+            currentPhotoUri = videoUri
+            videoCameraLauncher.launch(videoUri)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Ошибка при создании файла: ${e.message}", Toast.LENGTH_SHORT).show()
+            e.printStackTrace()
+        }
     }
 
     private fun openGalleryForImages() {
@@ -243,9 +332,13 @@ class AddNewsActivity : AppCompatActivity() {
             val path = uri.toString()
             when {
                 path.contains(".mp4") || path.contains(".avi") ||
-                        path.contains(".mov") || path.contains(".mkv") -> "video"
+                        path.contains(".mov") || path.contains(".mkv") ||
+                        path.contains(".3gp") || path.contains(".webm") ||
+                        path.contains(".flv") || path.contains(".wmv") -> "video"
                 path.contains(".jpg") || path.contains(".jpeg") ||
-                        path.contains(".png") || path.contains(".gif") -> "image"
+                        path.contains(".png") || path.contains(".gif") ||
+                        path.contains(".bmp") || path.contains(".webp") ||
+                        path.contains(".heic") || path.contains(".heif") -> "image"
                 else -> "unknown"
             }
         }.let { mime ->
@@ -262,25 +355,13 @@ class AddNewsActivity : AppCompatActivity() {
         when (mediaType) {
             "video" -> {
                 isVideo = true
-                binding.videoPreview.isVisible = true
-                binding.imagePreview.isVisible = false
+                binding.videoPreview.isVisible = false // Скрываем VideoView в превью
+                binding.imagePreview.isVisible = true // Показываем ImageView для превью
                 binding.btnPlayVideo.isVisible = true
 
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(this, uri)
-                    val bitmap = retriever.frameAtTime
-                    bitmap?.let {
-                        Glide.with(this)
-                            .load(it)
-                            .into(binding.imagePreview)
-                    }
-                    retriever.release()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-
-                binding.videoPreview.setVideoURI(uri)
+                // Создаем превью из первого кадра видео
+                createVideoThumbnail(uri)
+                Toast.makeText(this, "Видео загружено, нажмите кнопку для воспроизведения", Toast.LENGTH_SHORT).show()
             }
             else -> {
                 isVideo = false
@@ -290,6 +371,10 @@ class AddNewsActivity : AppCompatActivity() {
 
                 Glide.with(this)
                     .load(uri)
+                    .apply(RequestOptions()
+                        .transform(CenterInside())
+                        .override(binding.imagePreview.width, binding.imagePreview.height)
+                    )
                     .placeholder(R.drawable.placeholder_image)
                     .error(R.drawable.placeholder_image)
                     .into(binding.imagePreview)
@@ -297,11 +382,57 @@ class AddNewsActivity : AppCompatActivity() {
         }
     }
 
-    private fun playVideo(uri: Uri) {
-        val intent = Intent(this, VideoPlayerActivity::class.java).apply {
-            putExtra("video_uri", uri.toString())
+    private fun createVideoThumbnail(uri: Uri) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(this, uri)
+            val bitmap = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            bitmap?.let {
+                Glide.with(this)
+                    .load(it)
+                    .apply(RequestOptions()
+                        .transform(CenterInside())
+                        .override(binding.imagePreview.width, binding.imagePreview.height)
+                    )
+                    .into(binding.imagePreview)
+            } ?: run {
+                binding.imagePreview.setImageResource(R.drawable.placeholder_image)
+            }
+            retriever.release()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            binding.imagePreview.setImageResource(R.drawable.placeholder_image)
         }
-        startActivity(intent)
+    }
+
+    private fun playVideo(videoUri: Uri) {
+        try {
+            // Создаем Intent для открытия системного видеоплеера
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(videoUri, "video/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            // Проверяем, есть ли приложение для воспроизведения видео
+            if (intent.resolveActivity(packageManager) != null) {
+                startActivity(intent)
+            } else {
+                // Если нет системного плеера, пробуем использовать VideoPlayerActivity
+                try {
+                    val playerIntent = Intent(this, VideoPlayerActivity::class.java).apply {
+                        putExtra("video_path", videoUri.toString())
+                        putExtra("VIDEO_URI", videoUri.toString())
+                    }
+                    startActivity(playerIntent)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Нет приложения для воспроизведения видео. Установите видеоплеер.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(this, "Ошибка воспроизведения видео: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showUrlInputDialog() {
@@ -319,6 +450,8 @@ class AddNewsActivity : AppCompatActivity() {
                         url
                     }
                     imageUrl = workingUrl
+                    selectedMediaUris.clear()
+                    mediaTypes.clear()
                     showMediaPreview(Uri.parse(workingUrl), "image")
                 }
                 dialog.dismiss()
@@ -331,91 +464,69 @@ class AddNewsActivity : AppCompatActivity() {
 
     private fun createImageFile(): File {
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        return File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),
-            "IMG_${timeStamp}.jpg")
+        val storageDir = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+            ?: filesDir
+        return File.createTempFile(
+            "IMG_${timeStamp}_",
+            ".jpg",
+            storageDir
+        )
     }
 
     private fun createVideoFile(): File {
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        return File(getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES),
-            "VID_${timeStamp}.mp4")
+        val storageDir = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
+            ?: getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+            ?: filesDir
+        return File.createTempFile(
+            "VID_${timeStamp}_",
+            ".mp4",
+            storageDir
+        )
     }
-
-    // ДОБАВЛЕННЫЕ МЕТОДЫ, КОТОРЫХ НЕ ХВАТАЛО:
 
     private fun checkAndRequestPermissions() {
-        val neededPermissions = getNeededPermissions()
-
-        if (neededPermissions.isEmpty()) {
-            Toast.makeText(this, "Все разрешения уже предоставлены", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        requestPermissionsLauncher.launch(neededPermissions)
-    }
-
-    private fun getNeededPermissions(): Array<String> {
-        val permissions = mutableListOf<String>()
-
-        if (!hasPermission(Manifest.permission.CAMERA)) {
-            permissions.add(Manifest.permission.CAMERA)
-        }
-
-        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
-            permissions.add(Manifest.permission.RECORD_AUDIO)
-        }
+        val permissionsToRequest = mutableListOf<String>()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES)) {
-                    permissions.add(Manifest.permission.READ_MEDIA_IMAGES)
-                }
-                if (!hasPermission(Manifest.permission.READ_MEDIA_VIDEO)) {
-                    permissions.add(Manifest.permission.READ_MEDIA_VIDEO)
-                }
+            if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES)) {
+                permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
+            }
+            if (!hasPermission(Manifest.permission.READ_MEDIA_VIDEO)) {
+                permissionsToRequest.add(Manifest.permission.READ_MEDIA_VIDEO)
             }
         } else {
             if (!hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)) {
-                permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-            }
-            if (!hasPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
-                permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
         }
 
-        return permissions.toTypedArray()
+        if (!hasPermission(Manifest.permission.CAMERA)) {
+            permissionsToRequest.add(Manifest.permission.CAMERA)
+        }
+
+        if (permissionsToRequest.isNotEmpty()) {
+            requestPermissionsLauncher.launch(permissionsToRequest.toTypedArray())
+        } else {
+            Toast.makeText(this, "Все разрешения уже получены", Toast.LENGTH_SHORT).show()
+        }
     }
 
-    private fun requestStoragePermissions() {
-        val storagePermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                arrayOf(
-                    Manifest.permission.READ_MEDIA_IMAGES,
-                    Manifest.permission.READ_MEDIA_VIDEO
-                )
-            } else {
-                emptyArray()
-            }
-        } else {
+    private fun getStoragePermissionArray(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO
             )
-        }
-
-        if (storagePermissions.isNotEmpty()) {
-            requestPermissionsLauncher.launch(storagePermissions)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
     }
 
     private fun hasStoragePermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                hasPermission(Manifest.permission.READ_MEDIA_IMAGES) &&
-                        hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
-            } else {
-                true
-            }
+            hasPermission(Manifest.permission.READ_MEDIA_IMAGES) &&
+                    hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
         } else {
             hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
@@ -433,7 +544,6 @@ class AddNewsActivity : AppCompatActivity() {
                     Manifest.permission.CAMERA -> append("• Камера - для фотосъемки\n")
                     Manifest.permission.RECORD_AUDIO -> append("• Микрофон - для записи видео\n")
                     Manifest.permission.READ_EXTERNAL_STORAGE -> append("• Хранилище - для выбора файлов\n")
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE -> append("• Хранилище - для сохранения файлов\n")
                     Manifest.permission.READ_MEDIA_IMAGES -> append("• Медиа - для доступа к фото\n")
                     Manifest.permission.READ_MEDIA_VIDEO -> append("• Медиа - для доступа к видео\n")
                 }
@@ -486,12 +596,19 @@ class AddNewsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("user_session", MODE_PRIVATE)
         val userId = prefs.getInt("user_id", -1)
 
+        if (userId == -1) {
+            Toast.makeText(this, "Ошибка: пользователь не авторизован", Toast.LENGTH_SHORT).show()
+            binding.btnPublish.isEnabled = true
+            binding.progressBar.isVisible = false
+            return
+        }
+
         GlobalScope.launch(Dispatchers.IO) {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
                 val stmt = conn.prepareStatement(
-                    "INSERT INTO news (user_id, title, content, image_url) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO news (user_id, title, content, image_url, media_type) VALUES (?, ?, ?, ?, ?)",
                     java.sql.Statement.RETURN_GENERATED_KEYS
                 )
                 stmt.setInt(1, userId)
@@ -499,19 +616,20 @@ class AddNewsActivity : AppCompatActivity() {
                 stmt.setString(3, content)
 
                 val firstMediaUri = selectedMediaUris.firstOrNull()
-                val imageUrlForDb = if (firstMediaUri != null) {
+                val mediaType = if (firstMediaUri != null) mediaTypes[firstMediaUri] else null
+                val mediaUrl = if (firstMediaUri != null) {
                     firstMediaUri.toString()
                 } else {
                     imageUrl
                 }
 
-                stmt.setString(4, imageUrlForDb)
+                stmt.setString(4, mediaUrl ?: "")
+                stmt.setString(5, mediaType ?: "image")
                 stmt.executeUpdate()
 
                 val rs = stmt.generatedKeys
-                var newsId = -1
                 if (rs.next()) {
-                    newsId = rs.getInt(1)
+                    val newsId = rs.getInt(1)
                 }
 
                 conn.close()
@@ -524,7 +642,7 @@ class AddNewsActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@AddNewsActivity, "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@AddNewsActivity, "Ошибка публикации: ${e.message}", Toast.LENGTH_SHORT).show()
                     binding.btnPublish.isEnabled = true
                     binding.progressBar.isVisible = false
                 }
