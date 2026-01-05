@@ -87,6 +87,24 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- AddNewsActivity -->
+        <activity
+            android:name=".MenuList.FullProfileActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".MenuList.EditProfileActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".MenuList.EditFullProfileActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+
+
     </application>
 
 </manifest>
