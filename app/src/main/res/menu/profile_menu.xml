@@ -5,16 +5,25 @@
     <item
         android:id="@+id/action_edit_profile"
         android:title="Редактировать"
+        android:icon="@drawable/ic_edit"
         app:showAsAction="ifRoom" />
 
     <item
         android:id="@+id/action_full_profile"
         android:title="Полный профиль"
-        app:showAsAction="never" />
+        android:icon="@drawable/ic_profile"
+        app:showAsAction="ifRoom" />
 
     <item
         android:id="@+id/action_settings"
         android:title="Настройки"
-        app:showAsAction="never" />
+        android:icon="@drawable/ic_settings"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_logout"
+        android:title="Выйти"
+        android:icon="@drawable/ic_logout"
+        app:showAsAction="ifRoom" />
 
 </menu>
