@@ -25,6 +25,8 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.sql.DriverManager
 import java.text.SimpleDateFormat
 import java.util.*
@@ -36,6 +38,10 @@ class AddNewsActivity : AppCompatActivity() {
     private var currentPhotoUri: Uri? = null
     private var isVideo = false
 
+    // Храним локальный путь к файлу
+    private var localMediaPath: String? = null
+    private var mediaType: String = "image"
+
     private val selectedMediaUris = mutableListOf<Uri>()
     private val mediaTypes = mutableMapOf<Uri, String>()
 
@@ -44,10 +50,15 @@ class AddNewsActivity : AppCompatActivity() {
     ) { success ->
         val photoUri = currentPhotoUri
         if (success && photoUri != null) {
-            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            selectedMediaUris.clear()
             mediaTypes.clear()
             selectedMediaUris.add(photoUri)
             mediaTypes[photoUri] = "image"
+
+            // Для фото с камеры сохраняем локальный путь
+            localMediaPath = photoUri.path
+            mediaType = "image"
+
             showMediaPreview(photoUri, "image")
             Toast.makeText(this, "Фото добавлено", Toast.LENGTH_SHORT).show()
         } else {
@@ -60,10 +71,15 @@ class AddNewsActivity : AppCompatActivity() {
     ) { success ->
         val videoUri = currentPhotoUri
         if (success && videoUri != null) {
-            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
+            selectedMediaUris.clear()
             mediaTypes.clear()
             selectedMediaUris.add(videoUri)
             mediaTypes[videoUri] = "video"
+
+            // Для видео с камеры сохраняем локальный путь
+            localMediaPath = videoUri.path
+            mediaType = "video"
+
             showMediaPreview(videoUri, "video")
             Toast.makeText(this, "Видео добавлено", Toast.LENGTH_SHORT).show()
         } else {
@@ -75,15 +91,28 @@ class AddNewsActivity : AppCompatActivity() {
         ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
-            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
-            mediaTypes.clear()
-            val mimeType = getMimeType(it)
-            selectedMediaUris.add(it)
-            mediaTypes[it] = mimeType
-            showMediaPreview(it, mimeType)
-            Toast.makeText(this,
-                if (mimeType == "video") "Видео добавлено" else "Изображение добавлено",
-                Toast.LENGTH_SHORT).show()
+            // КОПИРУЕМ ФАЙЛ ИЗ ГАЛЕРЕИ В ЛОКАЛЬНОЕ ХРАНИЛИЩЕ
+            copyMediaToLocalStorage(it) { localPath, type ->
+                if (localPath != null) {
+                    selectedMediaUris.clear()
+                    mediaTypes.clear()
+
+                    localMediaPath = localPath
+                    mediaType = type
+
+                    // Создаем URI из локального файла
+                    val localUri = Uri.fromFile(File(localPath))
+                    selectedMediaUris.add(localUri)
+                    mediaTypes[localUri] = type
+
+                    showMediaPreview(localUri, type)
+                    Toast.makeText(this,
+                        if (type == "video") "Видео добавлено" else "Изображение добавлено",
+                        Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Ошибка копирования файла", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -91,15 +120,81 @@ class AddNewsActivity : AppCompatActivity() {
         ActivityResultContracts.GetMultipleContents()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            selectedMediaUris.clear() // Очищаем предыдущие выбранные файлы
-            mediaTypes.clear()
-            uris.forEach { uri ->
-                val mimeType = getMimeType(uri)
-                selectedMediaUris.add(uri)
-                mediaTypes[uri] = mimeType
+            // Берем только первый файл (для простоты)
+            val uri = uris.first()
+            copyMediaToLocalStorage(uri) { localPath, type ->
+                if (localPath != null) {
+                    selectedMediaUris.clear()
+                    mediaTypes.clear()
+
+                    localMediaPath = localPath
+                    mediaType = type
+
+                    val localUri = Uri.fromFile(File(localPath))
+                    selectedMediaUris.add(localUri)
+                    mediaTypes[localUri] = type
+
+                    showMediaPreview(localUri, type)
+                    Toast.makeText(this, "Добавлено ${uris.size} файлов", Toast.LENGTH_SHORT).show()
+                }
             }
-            showMediaPreview(uris.first(), mediaTypes[uris.first()] ?: "image")
-            Toast.makeText(this, "Добавлено ${uris.size} файлов", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Функция для копирования медиа в локальное хранилище
+    private fun copyMediaToLocalStorage(uri: Uri, callback: (String?, String) -> Unit) {
+        GlobalScope.launch(Dispatchers.IO) {
+            try {
+                val inputStream: InputStream? = contentResolver.openInputStream(uri)
+                if (inputStream == null) {
+                    withContext(Dispatchers.Main) {
+                        callback(null, "unknown")
+                    }
+                    return@launch
+                }
+
+                // Определяем тип файла
+                val mimeType = contentResolver.getType(uri) ?: "image/*"
+                val isVideo = mimeType.startsWith("video/")
+                val fileType = if (isVideo) "video" else "image"
+                val extension = if (isVideo) ".mp4" else ".jpg"
+
+                // Создаем уникальное имя файла
+                val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                val random = (1000..9999).random()
+                val fileName = if (isVideo) "VID_${timeStamp}_$random" else "IMG_${timeStamp}_$random"
+
+                // Создаем директорию если не существует
+                val storageDir = if (isVideo) {
+                    getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
+                        ?: getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+                        ?: filesDir
+                } else {
+                    getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+                        ?: filesDir
+                }
+
+                // Создаем файл в локальном хранилище приложения
+                val outputFile = File(storageDir, "$fileName$extension")
+
+                // Копируем файл
+                FileOutputStream(outputFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+                inputStream.close()
+
+                println("DEBUG: Файл скопирован в: ${outputFile.absolutePath}")
+
+                withContext(Dispatchers.Main) {
+                    callback(outputFile.absolutePath, fileType)
+                }
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    callback(null, "unknown")
+                }
+            }
         }
     }
 
@@ -146,6 +241,7 @@ class AddNewsActivity : AppCompatActivity() {
             mediaTypes.clear()
             imageUrl = null
             isVideo = false
+            localMediaPath = null
             binding.cardImagePreview.isVisible = false
             binding.btnRemovePhoto.isVisible = false
             binding.videoPreview.isVisible = false
@@ -221,7 +317,6 @@ class AddNewsActivity : AppCompatActivity() {
                 .setMessage(message)
                 .setPositiveButton("Предоставить") { _, _ ->
                     requestPermissionsLauncher.launch(arrayOf(Manifest.permission.CAMERA))
-                    // После запроса разрешения нужно будет снова нажать кнопку
                     Toast.makeText(this, "После предоставления разрешения нажмите кнопку снова", Toast.LENGTH_SHORT).show()
                 }
                 .setNegativeButton("Отмена", null)
@@ -318,11 +413,11 @@ class AddNewsActivity : AppCompatActivity() {
     }
 
     private fun openGalleryForImages() {
-        galleryLauncher.launch("*/*")
+        galleryLauncher.launch("image/*")
     }
 
     private fun openGalleryForMultiple() {
-        multipleGalleryLauncher.launch("*/*")
+        multipleGalleryLauncher.launch("image/*")
     }
 
     private fun getMimeType(uri: Uri): String {
@@ -355,11 +450,10 @@ class AddNewsActivity : AppCompatActivity() {
         when (mediaType) {
             "video" -> {
                 isVideo = true
-                binding.videoPreview.isVisible = false // Скрываем VideoView в превью
-                binding.imagePreview.isVisible = true // Показываем ImageView для превью
+                binding.videoPreview.isVisible = false
+                binding.imagePreview.isVisible = true
                 binding.btnPlayVideo.isVisible = true
 
-                // Создаем превью из первого кадра видео
                 createVideoThumbnail(uri)
                 Toast.makeText(this, "Видео загружено, нажмите кнопку для воспроизведения", Toast.LENGTH_SHORT).show()
             }
@@ -383,42 +477,52 @@ class AddNewsActivity : AppCompatActivity() {
     }
 
     private fun createVideoThumbnail(uri: Uri) {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(this, uri)
-            val bitmap = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            bitmap?.let {
-                Glide.with(this)
-                    .load(it)
-                    .apply(RequestOptions()
-                        .transform(CenterInside())
-                        .override(binding.imagePreview.width, binding.imagePreview.height)
-                    )
-                    .into(binding.imagePreview)
-            } ?: run {
-                binding.imagePreview.setImageResource(R.drawable.placeholder_image)
+        GlobalScope.launch(Dispatchers.IO) {
+            try {
+                val retriever = MediaMetadataRetriever()
+
+                if (uri.scheme == "content" || uri.scheme == "file") {
+                    retriever.setDataSource(this@AddNewsActivity, uri)
+                } else {
+                    retriever.setDataSource(uri.path)
+                }
+
+                val bitmap = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                retriever.release()
+
+                GlobalScope.launch(Dispatchers.Main) {
+                    bitmap?.let {
+                        Glide.with(this@AddNewsActivity)
+                            .load(it)
+                            .apply(RequestOptions()
+                                .transform(CenterInside())
+                                .override(binding.imagePreview.width, binding.imagePreview.height)
+                            )
+                            .into(binding.imagePreview)
+                    } ?: run {
+                        binding.imagePreview.setImageResource(R.drawable.placeholder_image)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                GlobalScope.launch(Dispatchers.Main) {
+                    binding.imagePreview.setImageResource(R.drawable.placeholder_image)
+                }
             }
-            retriever.release()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            binding.imagePreview.setImageResource(R.drawable.placeholder_image)
         }
     }
 
     private fun playVideo(videoUri: Uri) {
         try {
-            // Создаем Intent для открытия системного видеоплеера
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(videoUri, "video/*")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
-            // Проверяем, есть ли приложение для воспроизведения видео
             if (intent.resolveActivity(packageManager) != null) {
                 startActivity(intent)
             } else {
-                // Если нет системного плеера, пробуем использовать VideoPlayerActivity
                 try {
                     val playerIntent = Intent(this, VideoPlayerActivity::class.java).apply {
                         putExtra("video_path", videoUri.toString())
@@ -426,7 +530,7 @@ class AddNewsActivity : AppCompatActivity() {
                     }
                     startActivity(playerIntent)
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Нет приложения для воспроизведения видео. Установите видеоплеер.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Нет приложения для воспроизведения видео", Toast.LENGTH_SHORT).show()
                 }
             }
         } catch (e: Exception) {
@@ -452,6 +556,7 @@ class AddNewsActivity : AppCompatActivity() {
                     imageUrl = workingUrl
                     selectedMediaUris.clear()
                     mediaTypes.clear()
+                    localMediaPath = null
                     showMediaPreview(Uri.parse(workingUrl), "image")
                 }
                 dialog.dismiss()
@@ -607,6 +712,31 @@ class AddNewsActivity : AppCompatActivity() {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
+                // ВАЖНО: Правильное определение пути для сохранения
+                var mediaUrlToSave = ""
+                var mediaTypeToSave = mediaType
+
+                // ПРИОРИТЕТ 1: Если есть URI от камеры (content://...)
+                val cameraUri = selectedMediaUris.firstOrNull()
+                if (cameraUri != null && cameraUri.toString().startsWith("content://")) {
+                    mediaUrlToSave = cameraUri.toString()
+                    mediaTypeToSave = if (mediaTypes[cameraUri] == "video") "video" else "image"
+                    println("DEBUG: Используем camera content URI: $mediaUrlToSave")
+                }
+                // ПРИОРИТЕТ 2: Локальный файл (скопированный из галереи)
+                else if (!localMediaPath.isNullOrEmpty()) {
+                    mediaUrlToSave = localMediaPath!!
+                    println("DEBUG: Используем локальный файл: $mediaUrlToSave")
+                }
+                // ПРИОРИТЕТ 3: Внешний URL
+                else if (!imageUrl.isNullOrEmpty()) {
+                    mediaUrlToSave = imageUrl!!
+                    mediaTypeToSave = "image"
+                    println("DEBUG: Используем внешний URL: $mediaUrlToSave")
+                }
+
+                println("DEBUG: Финальные данные для БД - URL: $mediaUrlToSave, Type: $mediaTypeToSave")
+
                 val stmt = conn.prepareStatement(
                     "INSERT INTO news (user_id, title, content, image_url, media_type) VALUES (?, ?, ?, ?, ?)",
                     java.sql.Statement.RETURN_GENERATED_KEYS
@@ -614,22 +744,14 @@ class AddNewsActivity : AppCompatActivity() {
                 stmt.setInt(1, userId)
                 stmt.setString(2, title)
                 stmt.setString(3, content)
-
-                val firstMediaUri = selectedMediaUris.firstOrNull()
-                val mediaType = if (firstMediaUri != null) mediaTypes[firstMediaUri] else null
-                val mediaUrl = if (firstMediaUri != null) {
-                    firstMediaUri.toString()
-                } else {
-                    imageUrl
-                }
-
-                stmt.setString(4, mediaUrl ?: "")
-                stmt.setString(5, mediaType ?: "image")
+                stmt.setString(4, mediaUrlToSave)
+                stmt.setString(5, mediaTypeToSave)
                 stmt.executeUpdate()
 
                 val rs = stmt.generatedKeys
                 if (rs.next()) {
                     val newsId = rs.getInt(1)
+                    println("DEBUG: Новость опубликована с ID: $newsId")
                 }
 
                 conn.close()
