@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_home"
+        android:title="Главная"
+        android:icon="@drawable/ic_home" />
+    <item
+        android:id="@+id/nav_orders"
+        android:title="Заказы"
+        android:icon="@drawable/ic_list" />
+    <item
+        android:id="@+id/nav_products"
+        android:title="Товары"
+        android:icon="@drawable/ic_box" />
+    <item
+        android:id="@+id/nav_profile"
+        android:title="Профиль"
+        android:icon="@drawable/ic_user" />
+</menu>

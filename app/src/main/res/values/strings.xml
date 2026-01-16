@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">NeshinaPolinaDiplom</string>
+
+    <!-- Для фрагмента товаров -->
+    <string name="total_products_template">Всего позиций: %d</string>
+    <string name="loaded_products_template">Загружено %d товаров</string>
+    <string name="no_products_message">Нет товаров для отображения</string>
+    <string name="sql_error_template">Ошибка SQL: %s</string>
+    <string name="driver_not_found_error">Драйвер MySQL не найден</string>
+    <string name="connection_error_template">Ошибка подключения: %s</string>
+    <string name="load_error_message">Ошибка загрузки</string>
+
+    <!-- Для карточки товара -->
+    <string name="article_template">Артикул: %s</string>
+    <string name="price_template">Цена: %s ₽</string>
+
+    <!-- Для item_product.xml -->
+    <string name="product_image_description">Изображение товара</string>
+    <string name="product_name_placeholder">Название товара</string>
+    <string name="article_placeholder">Артикул: ART-12345</string>
+    <string name="price_placeholder">Цена: 1 299 ₽</string>
+
+    <!-- Новые строки -->
+    <string name="category_image_description">Изображение категории</string>
+    <string name="search_hint">Поиск товаров...</string>
+    <string name="categories_label">Категории:</string>
+    <string name="no_category">Без категории</string>
+    <string name="out_of_stock">Нет в наличии</string>
+    <string name="in_stock">В наличии</string>
+    <string name="low_stock">Осталось: %d</string>
+</resources>

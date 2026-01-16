@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base application theme. -->
+    <style name="Theme.NeshinaPolinaDiplom" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/color_orange_primary</item>
+        <item name="colorPrimaryVariant">@color/color_orange_secondary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/color_blue_primary</item>
+        <item name="colorSecondaryVariant">@color/color_blue_secondary</item>
+        <item name="colorOnSecondary">@color/white</item>
+    </style>
+
+    <!-- Стиль для TextInputLayout -->
+    <style name="CustomTextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/color_orange_primary</item>
+        <item name="boxStrokeWidth">1.5dp</item>
+        <item name="boxStrokeErrorColor">@color/error</item>
+        <item name="hintTextColor">@color/color_orange_light</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="startIconTint">@color/color_orange_light</item>
+        <item name="errorIconTint">@color/error</item>
+        <item name="counterTextColor">@color/text_secondary</item>
+        <item name="errorTextColor">@color/error</item>
+    </style>
+
+    <!-- Стиль для кнопок -->
+    <style name="ButtonOrange" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/color_orange_primary</item>
+        <item name="cornerRadius">28dp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>
