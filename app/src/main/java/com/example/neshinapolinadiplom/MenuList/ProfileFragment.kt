@@ -111,6 +111,10 @@ class ProfileFragment : Fragment() {
         val editItem = menu.findItem(R.id.action_edit_profile)
         editItem?.isVisible = (currentRoleId != 4)
 
+        // Показываем "Продажи" для всех ролей, но можно скрыть для гостей если нужно
+        // val salesItem = menu.findItem(R.id.action_settings)
+        // salesItem?.isVisible = (currentRoleId != 4)
+
         super.onCreateOptionsMenu(menu, inflater)
     }
 
@@ -124,11 +128,11 @@ class ProfileFragment : Fragment() {
                 openFullProfile()
                 true
             }
-            R.id.action_settings -> {
-                Toast.makeText(requireContext(), "Настройки", Toast.LENGTH_SHORT).show()
+            R.id.action_settings -> {  // ПРОДАЖИ
+                openSales()
                 true
             }
-            R.id.action_categories -> {  // НОВЫЙ ПУНКТ МЕНЮ
+            R.id.action_categories -> {  // КАТЕГОРИИ
                 openCategories()
                 true
             }
@@ -136,12 +140,21 @@ class ProfileFragment : Fragment() {
         }
     }
 
-    // НОВЫЙ МЕТОД для открытия категорий
+    // МЕТОД для открытия категорий
     private fun openCategories() {
         val categoriesFragment = CategoriesFragment()
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragmentContainer, categoriesFragment)
             .addToBackStack("categories")
+            .commit()
+    }
+
+    // НОВЫЙ МЕТОД для открытия продаж
+    private fun openSales() {
+        val salesFragment = SalesFragment()
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, salesFragment)
+            .addToBackStack("sales")
             .commit()
     }
 
