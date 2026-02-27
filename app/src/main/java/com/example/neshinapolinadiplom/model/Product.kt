@@ -1,5 +1,7 @@
 package com.example.neshinapolinadiplom.model
 
+import java.io.Serializable
+
 data class Product(
     val id: Int,
     val name: String,
@@ -13,4 +15,4 @@ data class Product(
     val categoryId: Int?,
     val categoryName: String?, // Будем заполнять JOIN запросом
     val createdAt: String?
-)
+) : Serializable

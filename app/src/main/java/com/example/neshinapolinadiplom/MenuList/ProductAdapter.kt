@@ -17,8 +17,10 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
-class ProductAdapter(private var products: List<Product>) :
-    RecyclerView.Adapter<ProductAdapter.ProductViewHolder>() {
+class ProductAdapter(
+    private var products: List<Product>,
+    private val onItemClick: (Product) -> Unit
+) : RecyclerView.Adapter<ProductAdapter.ProductViewHolder>() {
 
     inner class ProductViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val ivImage: ImageView = itemView.findViewById(R.id.ivProductImage)
@@ -27,6 +29,13 @@ class ProductAdapter(private var products: List<Product>) :
         val tvPrice: TextView = itemView.findViewById(R.id.tvPrice)
         val tvStock: TextView = itemView.findViewById(R.id.tvStock)
         val btnAction: ImageView = itemView.findViewById(R.id.btnAction)
+        val editOverlay: View = itemView.findViewById(R.id.editOverlay)
+
+        init {
+            itemView.setOnClickListener {
+                onItemClick(products[adapterPosition])
+            }
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProductViewHolder {
@@ -62,7 +71,7 @@ class ProductAdapter(private var products: List<Product>) :
 
 
 
-        // Загрузка изображения (поддерживает как URL, так и локальные файлы)
+        // Загрузка изображения
         loadProductImage(holder.ivImage, product)
 
         holder.btnAction.setOnClickListener {
@@ -84,7 +93,7 @@ class ProductAdapter(private var products: List<Product>) :
             .centerCrop()
 
         when {
-            // Если есть URL из БД
+            // Если есть путь к файлу
             !product.imageUrl.isNullOrEmpty() -> {
                 val imageFile = File(product.imageUrl)
 
@@ -108,7 +117,7 @@ class ProductAdapter(private var products: List<Product>) :
                 }
             }
 
-            // Тестовые изображения по названию (если нет своего фото)
+            // Тестовые изображения по названию
             product.name.contains("Фитнес-браслет", ignoreCase = true) -> {
                 Glide.with(context)
                     .load("https://picsum.photos/id/20/400/400")

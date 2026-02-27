@@ -2,7 +2,6 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp"
@@ -11,171 +10,124 @@
     app:cardBackgroundColor="@color/card_bg"
     app:strokeColor="@color/border_gray"
     app:strokeWidth="0.5dp"
-    android:stateListAnimator="@null">
+    android:stateListAnimator="@null"
+    android:foreground="?attr/selectableItemBackground">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_height="wrap_content">
 
-        <!-- Изображение товара (квадратное) -->
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_product_image"
-            android:minHeight="150dp">
-
-            <ImageView
-                android:id="@+id/ivProductImage"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:contentDescription="@string/product_image_description"
-                android:src="@drawable/placeholder_product" />
-
-
-            <!-- Бейдж скидки (опционально) -->
-            <TextView
-                android:id="@+id/tvDiscount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentTop="true"
-                android:layout_alignParentStart="true"
-                android:layout_margin="8dp"
-                android:text="-20%"
-                android:textSize="11sp"
-                android:textColor="@android:color/white"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="2dp"
-                android:background="@color/accent_orange"
-                android:visibility="gone"
-                android:maxLines="1" />
-
-            <!-- Бейдж остатка -->
-            <TextView
-                android:id="@+id/tvStock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentTop="true"
-                android:layout_alignParentEnd="true"
-                android:layout_margin="8dp"
-                android:text="@string/in_stock"
-                android:textSize="10sp"
-                android:textColor="@android:color/white"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="2dp"
-                android:maxLines="1" />
-
-        </RelativeLayout>
-
-        <!-- Информация о товаре -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="8dp">
+            android:orientation="vertical">
 
-            <!-- Категория (мелким шрифтом) -->
-            <TextView
-                android:id="@+id/tvCategory"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Категория"
-                android:textSize="9sp"
-                android:textColor="@color/text_secondary"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:layout_marginBottom="2dp" />
-
-            <!-- Название товара -->
-            <TextView
-                android:id="@+id/tvProductName"
+            <!-- Изображение товара (квадратное) -->
+            <RelativeLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/product_name_placeholder"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:lineSpacingExtra="1dp"
-                android:layout_marginBottom="2dp" />
-
-            <!-- Артикул (скрыт для компактности, можно показывать при необходимости) -->
-            <TextView
-                android:id="@+id/tvArticle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/article_placeholder"
-                android:textSize="9sp"
-                android:textColor="@color/text_secondary"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:visibility="gone" />
-
-            <!-- Рейтинг (опционально) -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:visibility="gone">
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_product_image"
+                android:minHeight="150dp">
 
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                   />
+                    android:id="@+id/ivProductImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:contentDescription="Изображение товара"
+                    android:src="@drawable/placeholder_product" />
 
+                <!-- Бейдж остатка -->
                 <TextView
+                    android:id="@+id/tvStock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="4.5"
+                    android:layout_alignParentTop="true"
+                    android:layout_alignParentEnd="true"
+                    android:layout_margin="8dp"
+                    android:text="В наличии"
                     android:textSize="10sp"
-                    android:textColor="@color/text_primary"
-                    android:layout_marginStart="2dp" />
+                    android:textColor="@android:color/white"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:maxLines="1" />
 
+            </RelativeLayout>
+
+            <!-- Информация о товаре -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <!-- Категория (мелким шрифтом) -->
                 <TextView
+                    android:id="@+id/tvCategory"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="(120)"
+                    android:text="Категория"
                     android:textSize="9sp"
                     android:textColor="@color/text_secondary"
-                    android:layout_marginStart="2dp" />
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:layout_marginBottom="2dp" />
 
-            </LinearLayout>
-
-            <!-- Цена -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="4dp">
-
+                <!-- Название товара -->
                 <TextView
-                    android:id="@+id/tvPrice"
-                    android:layout_width="0dp"
+                    android:id="@+id/tvProductName"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/price_placeholder"
-                    android:textSize="15sp"
+                    android:text="Название товара"
+                    android:textSize="13sp"
                     android:textStyle="bold"
-                    android:textColor="@color/accent_orange" />
+                    android:textColor="@color/text_primary"
+                    android:maxLines="2"
+                    android:ellipsize="end"
+                    android:lineSpacingExtra="1dp"
+                    android:layout_marginBottom="2dp" />
 
-                <!-- Кнопка добавления в корзину (иконка) -->
-                <ImageView
-                    android:id="@+id/btnAction"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:padding="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="В корзину" />
+                <!-- Цена -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="4dp">
+
+                    <TextView
+                        android:id="@+id/tvPrice"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="0 ₽"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/accent_orange" />
+
+                    <!-- Кнопка добавления в корзину (иконка) -->
+                    <ImageView
+                        android:id="@+id/btnAction"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:padding="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="В корзину" />
+
+                </LinearLayout>
 
             </LinearLayout>
 
         </LinearLayout>
 
-    </LinearLayout>
+        <!-- Оверлей для режима редактирования (изначально скрыт) -->
+        <View
+            android:id="@+id/editOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
 </com.google.android.material.card.MaterialCardView>

@@ -35,6 +35,10 @@ class ProductsFragment : Fragment() {
     private var selectedCategoryId: Int? = null
     private var searchQuery: String = ""
 
+    // Режим редактирования
+    private var isEditMode = false
+    private var selectedProductForEdit: Product? = null
+
     // Для сортировки
     private enum class SortType {
         DEFAULT, NAME_ASC, NAME_DESC, PRICE_ASC, PRICE_DESC, STOCK_ASC, STOCK_DESC
@@ -71,17 +75,29 @@ class ProductsFragment : Fragment() {
         initRecyclerView()
         setupSearch()
         setupSortButton()
-        setupMenu() // Изменено: вместо setupFAB()
+        setupMenu()
+        setupEditModeCloseButton()
         loadCategoriesFromDatabase()
         loadProductsFromDatabase()
     }
 
     private fun initRecyclerView() {
-        productAdapter = ProductAdapter(filteredProductList)
+        productAdapter = ProductAdapter(filteredProductList, this::onProductClick)
         binding.recyclerViewProducts.apply {
             layoutManager = GridLayoutManager(requireContext(), 2)
             adapter = productAdapter
             setHasFixedSize(true)
+        }
+    }
+
+    private fun onProductClick(product: Product) {
+        if (isEditMode) {
+            // В режиме редактирования открываем окно редактирования
+            selectedProductForEdit = product
+            showEditProductDialog(product)
+        } else {
+            // В обычном режиме показываем детали или что-то еще
+            Toast.makeText(requireContext(), "Выбран: ${product.name}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -118,6 +134,12 @@ class ProductsFragment : Fragment() {
         }
     }
 
+    private fun setupEditModeCloseButton() {
+        binding.btnCloseEditMode.setOnClickListener {
+            exitEditMode()
+        }
+    }
+
     private fun showPopupMenu(view: View) {
         val popupMenu = PopupMenu(requireContext(), view)
         popupMenu.menuInflater.inflate(R.menu.products_menu, popupMenu.menu)
@@ -129,7 +151,7 @@ class ProductsFragment : Fragment() {
                     true
                 }
                 R.id.action_edit_products -> {
-                    showEditProductsMode()
+                    enterEditMode()
                     true
                 }
                 else -> false
@@ -139,21 +161,52 @@ class ProductsFragment : Fragment() {
         popupMenu.show()
     }
 
+    private fun enterEditMode() {
+        isEditMode = true
+        binding.editModeBar.visibility = View.VISIBLE
+        binding.tvEditModeInfo.text = "Режим редактирования: выберите товар для изменения"
+        Toast.makeText(requireContext(), "Режим редактирования включен", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun exitEditMode() {
+        isEditMode = false
+        selectedProductForEdit = null
+        binding.editModeBar.visibility = View.GONE
+        Toast.makeText(requireContext(), "Режим редактирования выключен", Toast.LENGTH_SHORT).show()
+    }
+
     private fun showAddProductDialog() {
         val dialog = AddProductDialogFragment()
-        dialog.setOnProductAddedListener(object : AddProductDialogFragment.OnProductAddedListener {
-            override fun onProductAdded(newProduct: Product) {
-                productList.add(0, newProduct)
-                filterProducts()
-                Toast.makeText(requireContext(), "Товар добавлен", Toast.LENGTH_SHORT).show()
-            }
-        })
+        dialog.setOnProductAddedListener { newProduct ->
+            productList.add(0, newProduct)
+            filterProducts()
+            Toast.makeText(requireContext(), "Товар добавлен", Toast.LENGTH_SHORT).show()
+        }
         dialog.show(parentFragmentManager, AddProductDialogFragment.TAG)
     }
 
-    private fun showEditProductsMode() {
-        // TODO: Реализовать режим редактирования (выбор товаров для редактирования/удаления)
-        Toast.makeText(requireContext(), "Режим редактирования", Toast.LENGTH_SHORT).show()
+    private fun showEditProductDialog(product: Product) {
+        val dialog = EditProductDialogFragment.newInstance(product)
+        dialog.setOnProductUpdatedListener(object : EditProductDialogFragment.OnProductUpdatedListener {
+            override fun onProductUpdated(updatedProduct: Product) {
+                // Обновляем товар в списке
+                val index = productList.indexOfFirst { it.id == updatedProduct.id }
+                if (index != -1) {
+                    productList[index] = updatedProduct
+                    filterProducts()
+                    Toast.makeText(requireContext(), "Товар обновлен", Toast.LENGTH_SHORT).show()
+                }
+                // Выходим из режима редактирования
+                exitEditMode()
+            }
+        })
+        dialog.setOnDialogClosedListener(object : EditProductDialogFragment.OnDialogClosedListener {
+            override fun onDialogClosed() {
+                // Если пользователь закрыл диалог без сохранения, просто выходим из режима
+                exitEditMode()
+            }
+        })
+        dialog.show(parentFragmentManager, EditProductDialogFragment.TAG)
     }
 
     private fun showSortDialog() {
