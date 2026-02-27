@@ -1,5 +1,6 @@
 package com.example.neshinapolinadiplom.MenuList
 
+import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,14 +15,17 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestOptions
 import com.example.neshinapolinadiplom.R
+import com.example.neshinapolinadiplom.MenuList.ProductDetailActivity  // ВАЖНО: добавьте этот импорт
 import com.example.neshinapolinadiplom.model.Product
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
+
+
 class ProductAdapter(
     private var products: List<Product>,
-    private val onItemClick: (Product) -> Unit
+    private val onItemClick: (Product) -> Unit  // этот колбэк теперь будет использоваться только для режима удаления
 ) : RecyclerView.Adapter<ProductAdapter.ProductViewHolder>() {
 
     private var isShaking = false
@@ -38,11 +42,15 @@ class ProductAdapter(
 
         init {
             itemView.setOnClickListener {
-                if (isShaking) {
-                    // В режиме удаления запускаем анимацию сжатия
-                    animateSelection(adapterPosition)
-                } else {
-                    onItemClick(products[adapterPosition])
+                val position = adapterPosition
+                if (position != RecyclerView.NO_POSITION) {
+                    if (isShaking) {
+                        // В режиме удаления запускаем анимацию сжатия, затем вызываем колбэк
+                        animateSelection(position)
+                    } else {
+                        // В обычном режиме открываем детали товара
+                        openProductDetails(products[position])
+                    }
                 }
             }
         }
@@ -60,12 +68,19 @@ class ProductAdapter(
             pulseAnimation.setAnimationListener(object : Animation.AnimationListener {
                 override fun onAnimationStart(animation: Animation) {}
                 override fun onAnimationEnd(animation: Animation) {
-                    // После анимации вызываем клик
+                    // После анимации вызываем колбэк для удаления
                     onItemClick(products[position])
                 }
                 override fun onAnimationRepeat(animation: Animation) {}
             })
             itemView.startAnimation(pulseAnimation)
+        }
+
+        private fun openProductDetails(product: Product) {
+            val context = itemView.context
+            val intent = Intent(context, ProductDetailActivity::class.java)
+            intent.putExtra("product", product)
+            context.startActivity(intent)
         }
     }
 
@@ -94,12 +109,11 @@ class ProductAdapter(
             product.stockQuantity < 10 -> R.color.warning_orange
             else -> R.color.success_green
         }
-        holder.tvStock.setBackgroundColor(ContextCompat.getColor(context, stockColor))
+        holder.tvStock.setTextColor(ContextCompat.getColor(context, stockColor))
 
         val formatter = NumberFormat.getNumberInstance(Locale("ru", "RU"))
         val formattedPrice = formatter.format(product.salePrice.toLong())
         holder.tvPrice.text = "$formattedPrice ₽"
-
 
         // Загрузка изображения
         loadProductImage(holder.ivImage, product)
