@@ -110,6 +110,10 @@
             android:screenOrientation="portrait"
        />
 
+        <activity
+            android:name=".MenuList.OrderDetailsActivity"
+            android:parentActivityName=".MainActivity" />
+
 
 
 

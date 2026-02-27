@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.bumptech.glide.Glide
@@ -27,6 +28,7 @@ class ProductDetailActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_CODE_ORDER = 1001
+        private const val TAG = "ProductDetail"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,10 +38,16 @@ class ProductDetailActivity : AppCompatActivity() {
 
         // Получаем товар из Intent с проверкой
         product = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            intent.getSerializableExtra("product", Product::class.java) ?: return
+            intent.getSerializableExtra("product", Product::class.java) ?: run {
+                finish()
+                return
+            }
         } else {
             @Suppress("DEPRECATION")
-            intent.getSerializableExtra("product") as? Product ?: return
+            intent.getSerializableExtra("product") as? Product ?: run {
+                finish()
+                return
+            }
         }
 
         sessionManager = SessionManager(this)
@@ -112,11 +120,22 @@ class ProductDetailActivity : AppCompatActivity() {
 
             // Проверяем роль пользователя для кнопки заказа
             val roleId = sessionManager.getRoleId()
+            Log.d(TAG, "Текущая роль пользователя: $roleId")
+
             if (roleId == 4) {
+                Log.d(TAG, "Роль 4: показываем кнопку")
                 binding.btnOrder.visibility = android.view.View.VISIBLE
-                // Блокируем кнопку, если товара нет в наличии
+                binding.btnOrder.text = "Добавить в заказ"
                 binding.btnOrder.isEnabled = product.stockQuantity > 0
+
+                // Принудительно обновляем layout
+                binding.btnOrder.requestLayout()
+                binding.btnOrder.invalidate()
+
+                Log.d(TAG, "Кнопка видима: ${binding.btnOrder.visibility}")
+                Log.d(TAG, "Текст кнопки: ${binding.btnOrder.text}")
             } else {
+                Log.d(TAG, "Роль не 4 ($roleId): скрываем кнопку")
                 binding.btnOrder.visibility = android.view.View.GONE
             }
         } catch (e: Exception) {
@@ -220,6 +239,9 @@ class ProductDetailActivity : AppCompatActivity() {
                 var orderId = -1
 
                 try {
+                    // Начинаем транзакцию
+                    connection.autoCommit = false
+
                     // Создаем заказ
                     val orderQuery = """
                         INSERT INTO orders (user_id, order_date, status, total_amount) 
@@ -252,11 +274,18 @@ class ProductDetailActivity : AppCompatActivity() {
                         itemStmt.setDouble(3, product.salePrice)
                         itemStmt.executeUpdate()
                         itemStmt.close()
+
+                        // Подтверждаем транзакцию
+                        connection.commit()
+                    } else {
+                        connection.rollback()
                     }
 
                 } catch (e: Exception) {
+                    connection.rollback()
                     e.printStackTrace()
                 } finally {
+                    connection.autoCommit = true
                     connection.close()
                 }
 
@@ -265,7 +294,7 @@ class ProductDetailActivity : AppCompatActivity() {
                     if (finalOrderId > 0) {
                         Toast.makeText(
                             this@ProductDetailActivity,
-                            "Заказ №$finalOrderId успешно создан!",
+                            "Заказ №$finalOrderId создан!",
                             Toast.LENGTH_LONG
                         ).show()
 
@@ -273,7 +302,7 @@ class ProductDetailActivity : AppCompatActivity() {
                         openOrderDetails(finalOrderId)
                     } else {
                         binding.btnOrder.isEnabled = true
-                        binding.btnOrder.text = "Заказать"
+                        binding.btnOrder.text = "Добавить в заказ"
                         Toast.makeText(
                             this@ProductDetailActivity,
                             "Ошибка при создании заказа",
@@ -286,7 +315,7 @@ class ProductDetailActivity : AppCompatActivity() {
                 e.printStackTrace()
                 Handler(Looper.getMainLooper()).post {
                     binding.btnOrder.isEnabled = true
-                    binding.btnOrder.text = "Заказать"
+                    binding.btnOrder.text = "Добавить в заказ"
                     Toast.makeText(
                         this@ProductDetailActivity,
                         "Ошибка: ${e.message}",
@@ -308,7 +337,8 @@ class ProductDetailActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_CODE_ORDER && resultCode == RESULT_OK) {
-            finish() // Закрываем детали товара после успешного оформления
+            // Заказ подтвержден, закрываем детали товара
+            finish()
         }
     }
 
