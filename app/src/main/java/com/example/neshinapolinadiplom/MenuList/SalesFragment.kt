@@ -1,15 +1,19 @@
 package com.example.neshinapolinadiplom.MenuList
 
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
+import android.view.*
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.neshinapolinadiplom.Database
@@ -19,10 +23,18 @@ import com.example.neshinapolinadiplom.databinding.FragmentSalesBinding
 import com.example.neshinapolinadiplom.databinding.DialogAddSaleBinding
 import com.example.neshinapolinadiplom.model.Sales
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.github.mikephil.charting.charts.BarChart
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.data.BarData
+import com.github.mikephil.charting.data.BarDataSet
+import com.github.mikephil.charting.data.BarEntry
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import com.github.mikephil.charting.utils.ColorTemplate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.math.BigDecimal
 import java.sql.DriverManager
 import java.sql.Timestamp
@@ -42,6 +54,7 @@ class SalesFragment : Fragment() {
 
     private var currentRoleId = -1
     private var currentUserId = -1
+    private var currentUserName = ""
     private var currentFilter = ""
     private var dateFilter: DateFilter = DateFilter.ALL
     private var selectedSale: Sales? = null
@@ -56,6 +69,7 @@ class SalesFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSalesBinding.inflate(inflater, container, false)
+        setHasOptionsMenu(true)
         return binding.root
     }
 
@@ -65,6 +79,7 @@ class SalesFragment : Fragment() {
         sessionManager = SessionManager(requireContext())
         currentRoleId = sessionManager.getRoleId()
         currentUserId = sessionManager.getUserId()
+        currentUserName = "${sessionManager.getFirstName()} ${sessionManager.getLastName()}"
 
         setupToolbar()
         setupSearch()
@@ -75,10 +90,488 @@ class SalesFragment : Fragment() {
         loadSales()
     }
 
+    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+        inflater.inflate(R.menu.menu_sales, menu)
+        super.onCreateOptionsMenu(menu, inflater)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_create_report -> {
+                showReportDialog()
+                true
+            }
+            R.id.action_create_chart -> {
+                showChartDialog()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
     private fun setupToolbar() {
         binding.toolbar.title = "Продажи"
         binding.toolbar.setNavigationOnClickListener {
             parentFragmentManager.popBackStack()
+        }
+        binding.toolbar.inflateMenu(R.menu.menu_sales)
+        binding.toolbar.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                R.id.action_create_report -> {
+                    showReportDialog()
+                    true
+                }
+                R.id.action_create_chart -> {
+                    showChartDialog()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun showReportDialog() {
+        val options = arrayOf("Отчёт за сегодня", "Отчёт за неделю", "Отчёт за месяц", "Отчёт за всё время")
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Создать отчёт о продажах")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> generateHtmlReport(DateFilter.TODAY, "за сегодня")
+                    1 -> generateHtmlReport(DateFilter.WEEK, "за неделю")
+                    2 -> generateHtmlReport(DateFilter.MONTH, "за месяц")
+                    3 -> generateHtmlReport(DateFilter.ALL, "за всё время")
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun generateHtmlReport(filter: DateFilter, periodName: String) {
+        binding.progressBar.visibility = View.VISIBLE
+
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val filteredData = when (filter) {
+                    DateFilter.TODAY -> getSalesForPeriod("day")
+                    DateFilter.WEEK -> getSalesForPeriod("week")
+                    DateFilter.MONTH -> getSalesForPeriod("month")
+                    DateFilter.ALL -> getAllSales()
+                }
+
+                val html = createHtmlReportContent(filteredData, periodName)
+
+                val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
+                val fileName = "Отчёт_о_продажах_${periodName}_${dateFormat.format(Date())}.doc"
+
+                val file = saveHtmlAsWord(html, fileName)
+
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    openHtmlDocument(file)
+                }
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(requireContext(), "Ошибка создания отчёта: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun createHtmlReportContent(salesData: List<Sales>, periodName: String): String {
+        val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        val totalAmount = salesData.sumOf { it.totalAmount.toDouble() }
+        val avgAmount = if (salesData.isNotEmpty()) totalAmount / salesData.size else 0.0
+        val cashCount = salesData.count { it.paymentMethod?.lowercase() == "наличные" }
+        val cardCount = salesData.count { it.paymentMethod?.lowercase() == "карта" }
+
+        val currentDate = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+        val currentTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        val currentYear = SimpleDateFormat("yyyy", Locale.getDefault()).format(Date())
+
+        val rowsHtml = salesData.mapIndexed { index, sale ->
+            """
+            <tr>
+                <td align="center">${index + 1}</td>
+                <td>${sale.orderNumber ?: "Без заказа"}</td>
+                <td>${sale.customerName ?: "Не указан"}</td>
+                <td align="center">${dateFormat.format(sale.saleDate)}</td>
+                <td align="right">${String.format("%,.2f", sale.totalAmount.toDouble())} ₽</td>
+                <td align="center">${sale.paymentMethod ?: "—"}</td>
+                <td>${sale.soldByName}</td>
+            </tr>
+            """.trimIndent()
+        }.joinToString("")
+
+        return """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body { 
+                    font-family: 'Times New Roman', Times, serif; 
+                    margin: 40px; 
+                    background: white;
+                }
+                h1 { 
+                    color: #2E74B5; 
+                    text-align: center; 
+                    font-size: 24pt;
+                    margin-bottom: 5px;
+                    font-weight: bold;
+                }
+                h2 { 
+                    color: #404040; 
+                    text-align: center; 
+                    font-size: 18pt;
+                    margin-top: 0;
+                    font-weight: normal;
+                }
+                .info { 
+                    margin: 30px 0; 
+                    font-size: 12pt;
+                    line-height: 1.5;
+                }
+                .stats { 
+                    background: #f5f5f5; 
+                    padding: 20px; 
+                    border-radius: 5px; 
+                    margin: 20px 0;
+                    border-left: 5px solid #2E74B5;
+                }
+                .stats h3 {
+                    color: #2E74B5;
+                    margin-top: 0;
+                    margin-bottom: 15px;
+                }
+                table { 
+                    width: 100%; 
+                    border-collapse: collapse; 
+                    margin: 30px 0; 
+                    font-size: 11pt;
+                }
+                th { 
+                    background: #2E74B5; 
+                    color: white; 
+                    padding: 12px; 
+                    font-weight: bold;
+                    text-align: center;
+                }
+                td { 
+                    padding: 10px; 
+                    border: 1px solid #aaa; 
+                }
+                tr:nth-child(even) { 
+                    background: #f9f9f9; 
+                }
+                .total { 
+                    font-weight: bold; 
+                    color: #2E74B5; 
+                    text-align: right; 
+                    font-size: 14pt;
+                    margin-top: 20px;
+                }
+                .signature { 
+                    margin-top: 80px; 
+                    font-size: 12pt;
+                }
+                .signature-line {
+                    border-bottom: 1px solid black;
+                    width: 300px;
+                    margin-top: 40px;
+                }
+                .footer {
+                    margin-top: 50px;
+                    text-align: right;
+                }
+                .label {
+                    font-weight: bold;
+                }
+            </style>
+        </head>
+        <body>
+            <h1>ОТЧЁТ О ПРОДАЖАХ</h1>
+            <h2>${periodName.uppercase()}</h2>
+            
+            <div class="info">
+                <p><span class="label">Дата формирования:</span> $currentDate</p>
+                <p><span class="label">Время формирования:</span> $currentTime</p>
+                <p><span class="label">Ответственный:</span> $currentUserName</p>
+                <p><span class="label">Количество продаж:</span> ${salesData.size}</p>
+            </div>
+            
+            <div class="stats">
+                <h3>СТАТИСТИКА ПРОДАЖ</h3>
+                <p><span class="label">Общая сумма продаж:</span> ${String.format("%,.2f", totalAmount)} ₽</p>
+                <p><span class="label">Средняя сумма продажи:</span> ${String.format("%,.2f", avgAmount)} ₽</p>
+                <p><span class="label">Продаж за наличные:</span> $cashCount</p>
+                <p><span class="label">Продаж по карте:</span> $cardCount</p>
+            </div>
+            
+            <h3>ДЕТАЛИЗАЦИЯ ПРОДАЖ</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th width="5%">№</th>
+                        <th width="15%">Заказ</th>
+                        <th width="20%">Клиент</th>
+                        <th width="20%">Дата</th>
+                        <th width="15%">Сумма (₽)</th>
+                        <th width="10%">Оплата</th>
+                        <th width="15%">Продавец</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    $rowsHtml
+                </tbody>
+            </table>
+            
+            <p class="total">ИТОГО: ${String.format("%,.2f", totalAmount)} ₽</p>
+            
+            <div class="signature">
+                <p>Ответственный за подготовку отчёта:</p>
+                <p style="margin-top: 60px;">___________________  $currentUserName</p>
+                <p style="margin-left: 200px;">(подпись)</p>
+            </div>
+            
+            <div class="footer">
+                <p>"___" ___________ $currentYear г.</p>
+            </div>
+        </body>
+        </html>
+        """.trimIndent()
+    }
+
+    private fun saveHtmlAsWord(html: String, fileName: String): File {
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        if (!downloadsDir.exists()) {
+            downloadsDir.mkdirs()
+        }
+
+        val file = File(downloadsDir, fileName)
+        file.writeText(html, Charsets.UTF_8)
+
+        return file
+    }
+
+    private fun openHtmlDocument(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW)
+
+            // Пробуем открыть как Word документ
+            intent.setDataAndType(uri, "application/msword")
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+            try {
+                startActivity(Intent.createChooser(intent, "Открыть документ"))
+                Toast.makeText(requireContext(), "Отчёт сохранён в папке Downloads", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                // Если не получилось как Word, пробуем как HTML
+                intent.setDataAndType(uri, "text/html")
+                startActivity(Intent.createChooser(intent, "Открыть документ"))
+            }
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Отчёт сохранён")
+                .setMessage("Файл сохранён в папке Downloads:\n${file.name}")
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Открыть папку") { _, _ ->
+                    openDownloadsFolder()
+                }
+                .show()
+        }
+    }
+
+    private fun openDownloadsFolder() {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW)
+            val downloadsFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                val uri = FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.fileprovider", downloadsFolder)
+                intent.setDataAndType(uri, "resource/folder")
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(intent, "Открыть папку Downloads"))
+            } else {
+                Toast.makeText(requireContext(), "Путь к файлу: ${downloadsFolder.absolutePath}", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), "Не удалось открыть папку", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun getSalesForPeriod(period: String): List<Sales> {
+        return sales.filter { sale ->
+            val calendar = Calendar.getInstance()
+            when (period) {
+                "day" -> {
+                    val today = calendar.get(Calendar.DAY_OF_YEAR)
+                    val saleCal = Calendar.getInstance().apply { time = sale.saleDate }
+                    today == saleCal.get(Calendar.DAY_OF_YEAR) &&
+                            calendar.get(Calendar.YEAR) == saleCal.get(Calendar.YEAR)
+                }
+                "week" -> {
+                    val weekAgo = calendar.apply { add(Calendar.DAY_OF_YEAR, -7) }.time
+                    sale.saleDate.after(weekAgo)
+                }
+                "month" -> {
+                    val monthAgo = calendar.apply { add(Calendar.MONTH, -1) }.time
+                    sale.saleDate.after(monthAgo)
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun getAllSales(): List<Sales> = sales
+
+    private fun showChartDialog() {
+        val options = arrayOf("Продажи по дням (неделя)", "Продажи по неделям (месяц)", "Продажи по месяцам (год)")
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Построить диаграмму")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showDailyChart()
+                    1 -> showWeeklyChart()
+                    2 -> showMonthlyChart()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun showDailyChart() {
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_chart, null)
+        val barChart = dialogView.findViewById<BarChart>(R.id.barChart)
+
+        val calendar = Calendar.getInstance()
+        val entries = mutableListOf<BarEntry>()
+        val labels = mutableListOf<String>()
+
+        for (i in 6 downTo 0) {
+            calendar.time = Date()
+            calendar.add(Calendar.DAY_OF_YEAR, -i)
+            val date = calendar.time
+
+            val dateFormat = SimpleDateFormat("dd.MM", Locale.getDefault())
+            labels.add(dateFormat.format(date))
+
+            val daySales = sales.filter { sale ->
+                val saleCal = Calendar.getInstance().apply { time = sale.saleDate }
+                saleCal.get(Calendar.DAY_OF_YEAR) == calendar.get(Calendar.DAY_OF_YEAR) &&
+                        saleCal.get(Calendar.YEAR) == calendar.get(Calendar.YEAR)
+            }
+
+            val total = daySales.sumOf { it.totalAmount.toDouble() }
+            entries.add(BarEntry(i.toFloat(), total.toFloat()))
+        }
+
+        setupBarChart(barChart, entries, labels, "Продажи по дням")
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Диаграмма продаж (по дням)")
+            .setView(dialogView)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showWeeklyChart() {
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_chart, null)
+        val barChart = dialogView.findViewById<BarChart>(R.id.barChart)
+
+        val entries = mutableListOf<BarEntry>()
+        val labels = mutableListOf<String>()
+        val calendar = Calendar.getInstance()
+
+        for (i in 3 downTo 0) {
+            calendar.time = Date()
+            calendar.add(Calendar.WEEK_OF_YEAR, -i)
+            val weekNumber = calendar.get(Calendar.WEEK_OF_YEAR)
+            labels.add("Неделя $weekNumber")
+
+            val weekSales = sales.filter { sale ->
+                val saleCal = Calendar.getInstance().apply { time = sale.saleDate }
+                saleCal.get(Calendar.WEEK_OF_YEAR) == weekNumber &&
+                        saleCal.get(Calendar.YEAR) == calendar.get(Calendar.YEAR)
+            }
+
+            val total = weekSales.sumOf { it.totalAmount.toDouble() }
+            entries.add(BarEntry(i.toFloat(), total.toFloat()))
+        }
+
+        setupBarChart(barChart, entries, labels, "Продажи по неделям")
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Диаграмма продаж (по неделям)")
+            .setView(dialogView)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showMonthlyChart() {
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_chart, null)
+        val barChart = dialogView.findViewById<BarChart>(R.id.barChart)
+
+        val entries = mutableListOf<BarEntry>()
+        val labels = mutableListOf<String>()
+        val calendar = Calendar.getInstance()
+
+        for (i in 11 downTo 0) {
+            calendar.time = Date()
+            calendar.add(Calendar.MONTH, -i)
+            val monthFormat = SimpleDateFormat("MMM yyyy", Locale.getDefault())
+            labels.add(monthFormat.format(calendar.time))
+
+            val monthSales = sales.filter { sale ->
+                val saleCal = Calendar.getInstance().apply { time = sale.saleDate }
+                saleCal.get(Calendar.MONTH) == calendar.get(Calendar.MONTH) &&
+                        saleCal.get(Calendar.YEAR) == calendar.get(Calendar.YEAR)
+            }
+
+            val total = monthSales.sumOf { it.totalAmount.toDouble() }
+            entries.add(BarEntry(i.toFloat(), total.toFloat()))
+        }
+
+        setupBarChart(barChart, entries, labels, "Продажи по месяцам")
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Диаграмма продаж (по месяцам)")
+            .setView(dialogView)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun setupBarChart(barChart: BarChart, entries: List<BarEntry>, labels: List<String>, description: String) {
+        val dataSet = BarDataSet(entries, description).apply {
+            colors = ColorTemplate.MATERIAL_COLORS.toList()
+            valueTextColor = Color.BLACK
+            valueTextSize = 12f
+        }
+
+        val barData = BarData(dataSet)
+        barData.barWidth = 0.9f
+
+        barChart.apply {
+            data = barData
+            axisLeft.setDrawGridLines(false)
+            xAxis.position = XAxis.XAxisPosition.BOTTOM
+            xAxis.setDrawGridLines(false)
+            xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+            xAxis.granularity = 1f
+            axisRight.isEnabled = false
+            legend.isEnabled = true
+            setScaleEnabled(false)
+            animateY(1000)
+            invalidate()
         }
     }
 
@@ -383,7 +876,8 @@ class SalesFragment : Fragment() {
                     val calendar = Calendar.getInstance()
                     val today = calendar.get(Calendar.DAY_OF_YEAR)
                     val saleCal = Calendar.getInstance().apply { time = sale.saleDate }
-                    today == saleCal.get(Calendar.DAY_OF_YEAR)
+                    today == saleCal.get(Calendar.DAY_OF_YEAR) &&
+                            calendar.get(Calendar.YEAR) == saleCal.get(Calendar.YEAR)
                 }
                 DateFilter.WEEK -> {
                     val calendar = Calendar.getInstance()

@@ -30,7 +30,7 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
-    <!-- Добавьте эту строку если используете FileProvider -->
+    <!-- Queries для работы с файлами -->
     <queries>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
@@ -41,6 +41,10 @@
         <intent>
             <action android:name="android.intent.action.PICK" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
     </queries>
 
     <application
@@ -50,6 +54,7 @@
         android:theme="@style/Theme.NeshinaPolinaDiplom"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true"
+        android:usesCleartextTraffic="true"
         tools:targetApi="31">
 
         <!-- MainActivity как точка входа -->
@@ -76,18 +81,7 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
 
-        <!-- FileProvider -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.provider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
-        <!-- AddNewsActivity -->
+        <!-- Profile Activities -->
         <activity
             android:name=".MenuList.FullProfileActivity"
             android:exported="false"
@@ -103,21 +97,34 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
-
+        <!-- Product Activities -->
         <activity
             android:name=".MenuList.ProductDetailActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
-       />
+            android:screenOrientation="portrait" />
 
+        <!-- Order Activities -->
         <activity
             android:name=".MenuList.OrderDetailsActivity"
-            android:parentActivityName=".MainActivity" />
+            android:parentActivityName=".MainActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
-        <activity android:name=".MenuList.CreateOrderActivity" />
+        <activity
+            android:name=".MenuList.CreateOrderActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
-
-
+        <!-- FileProvider (один, объединённый) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

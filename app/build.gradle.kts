@@ -51,6 +51,7 @@ dependencies {
     implementation(libs.androidx.material3.android)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.filament.android)
+    implementation(libs.androidx.ui.test.android)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -94,4 +95,11 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
 // Для круглых изображений (опционально)
     implementation("jp.wasabeef:glide-transformations:4.3.0")
+
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
+
+
+        implementation ("com.itextpdf:itext7-core:7.2.5")
+
 }
