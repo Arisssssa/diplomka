@@ -128,8 +128,21 @@ class ProfileFragment : Fragment() {
                 Toast.makeText(requireContext(), "Настройки", Toast.LENGTH_SHORT).show()
                 true
             }
+            R.id.action_categories -> {  // НОВЫЙ ПУНКТ МЕНЮ
+                openCategories()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    // НОВЫЙ МЕТОД для открытия категорий
+    private fun openCategories() {
+        val categoriesFragment = CategoriesFragment()
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, categoriesFragment)
+            .addToBackStack("categories")
+            .commit()
     }
 
     private fun setupNewsRecyclerView() {

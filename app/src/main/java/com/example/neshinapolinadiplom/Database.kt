@@ -9,4 +9,6 @@ object Database {
     const val URL = "jdbc:mysql://cfif31.ru:3306/ISPr25-21_NeshinaPV_diplomka?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
     const val USER = "ISPr25-21_NeshinaPV"
     const val PASS = PASSWORD
+
+
 }

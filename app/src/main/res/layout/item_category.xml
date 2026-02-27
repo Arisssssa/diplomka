@@ -1,47 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="8dp"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="2dp"
-    app:cardBackgroundColor="@color/card_bg">
+    android:layout_marginTop="8dp"
+    android:layout_marginBottom="8dp"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp"
-        android:minWidth="100dp">
+        android:background="#2A2A3C"
+        android:elevation="2dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?selectableItemBackground">
 
-        <!-- Изображение категории -->
         <ImageView
-            android:id="@+id/ivCategoryImage"
-            android:layout_width="60dp"
-            android:layout_height="60dp"
+            android:id="@+id/imageCategory"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
             android:scaleType="centerCrop"
-            android:background="@color/placeholder_gray"
-            android:layout_gravity="center_horizontal"
-            android:contentDescription="@string/category_image_description"
-            android:clipToOutline="true"
-            android:outlineProvider="background" />
+            android:src="@drawable/placeholder_category" />
 
-        <!-- Название категории -->
         <TextView
-            android:id="@+id/tvCategoryName"
-            android:layout_width="wrap_content"
+            android:id="@+id/textCategoryName"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Категория"
-            android:textSize="12sp"
-            android:textColor="@color/text_primary"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginTop="8dp"
-            android:layout_gravity="center_horizontal" />
+            android:text="Название категории"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:padding="12dp" />
 
     </LinearLayout>
 
-</com.google.android.material.card.MaterialCardView>
+</FrameLayout>

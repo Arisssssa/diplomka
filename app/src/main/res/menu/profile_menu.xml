@@ -3,27 +3,27 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_categories"
+        android:title="Категории"
+        android:icon="@drawable/ic_category"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_edit_profile"
-        android:title="Редактировать"
+        android:title="Редактировать профиль"
         android:icon="@drawable/ic_edit"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_full_profile"
-        android:title="Полный профиль"
+        android:title="Полная информация"
         android:icon="@drawable/ic_profile"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_settings"
         android:title="Настройки"
         android:icon="@drawable/ic_settings"
-        app:showAsAction="ifRoom" />
-
-    <item
-        android:id="@+id/action_logout"
-        android:title="Выйти"
-        android:icon="@drawable/ic_logout"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
 </menu>
