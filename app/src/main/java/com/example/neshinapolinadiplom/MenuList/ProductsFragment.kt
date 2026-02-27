@@ -8,6 +8,8 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.Animation
+import android.view.animation.AnimationUtils
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -35,9 +37,16 @@ class ProductsFragment : Fragment() {
     private var selectedCategoryId: Int? = null
     private var searchQuery: String = ""
 
-    // Режим редактирования
-    private var isEditMode = false
+    // Режимы
+    private enum class Mode {
+        NORMAL, EDIT, DELETE
+    }
+    private var currentMode = Mode.NORMAL
     private var selectedProductForEdit: Product? = null
+
+    // Анимации
+    private lateinit var shakeAnimation: Animation
+    private lateinit var pulseAnimation: Animation
 
     // Для сортировки
     private enum class SortType {
@@ -58,6 +67,10 @@ class ProductsFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(false)
+
+        // Загружаем анимации
+        shakeAnimation = AnimationUtils.loadAnimation(requireContext(), R.anim.shake)
+        pulseAnimation = AnimationUtils.loadAnimation(requireContext(), R.anim.pulse)
     }
 
     override fun onCreateView(
@@ -76,7 +89,7 @@ class ProductsFragment : Fragment() {
         setupSearch()
         setupSortButton()
         setupMenu()
-        setupEditModeCloseButton()
+        setupModeCloseButton()
         loadCategoriesFromDatabase()
         loadProductsFromDatabase()
     }
@@ -91,13 +104,20 @@ class ProductsFragment : Fragment() {
     }
 
     private fun onProductClick(product: Product) {
-        if (isEditMode) {
-            // В режиме редактирования открываем окно редактирования
-            selectedProductForEdit = product
-            showEditProductDialog(product)
-        } else {
-            // В обычном режиме показываем детали или что-то еще
-            Toast.makeText(requireContext(), "Выбран: ${product.name}", Toast.LENGTH_SHORT).show()
+        when (currentMode) {
+            Mode.EDIT -> {
+                // В режиме редактирования открываем окно редактирования
+                selectedProductForEdit = product
+                showEditProductDialog(product)
+            }
+            Mode.DELETE -> {
+                // В режиме удаления показываем диалог подтверждения
+                showDeleteConfirmationDialog(product)
+            }
+            else -> {
+                // В обычном режиме показываем детали или что-то еще
+                Toast.makeText(requireContext(), "Выбран: ${product.name}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -134,9 +154,9 @@ class ProductsFragment : Fragment() {
         }
     }
 
-    private fun setupEditModeCloseButton() {
-        binding.btnCloseEditMode.setOnClickListener {
-            exitEditMode()
+    private fun setupModeCloseButton() {
+        binding.btnCloseMode.setOnClickListener {
+            exitCurrentMode()
         }
     }
 
@@ -154,6 +174,10 @@ class ProductsFragment : Fragment() {
                     enterEditMode()
                     true
                 }
+                R.id.action_delete_products -> {
+                    enterDeleteMode()
+                    true
+                }
                 else -> false
             }
         }
@@ -162,17 +186,44 @@ class ProductsFragment : Fragment() {
     }
 
     private fun enterEditMode() {
-        isEditMode = true
-        binding.editModeBar.visibility = View.VISIBLE
-        binding.tvEditModeInfo.text = "Режим редактирования: выберите товар для изменения"
+        currentMode = Mode.EDIT
+        binding.modeBar.visibility = View.VISIBLE
+        binding.modeBar.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.accent_orange))
+        binding.tvModeInfo.text = "Режим редактирования: выберите товар для изменения"
+        binding.ivModeIcon.setImageResource(R.drawable.ic_edit)
+        binding.ivModeIcon.visibility = View.VISIBLE
         Toast.makeText(requireContext(), "Режим редактирования включен", Toast.LENGTH_SHORT).show()
     }
 
-    private fun exitEditMode() {
-        isEditMode = false
-        selectedProductForEdit = null
-        binding.editModeBar.visibility = View.GONE
-        Toast.makeText(requireContext(), "Режим редактирования выключен", Toast.LENGTH_SHORT).show()
+    private fun enterDeleteMode() {
+        currentMode = Mode.DELETE
+        binding.modeBar.visibility = View.VISIBLE
+        binding.modeBar.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.error_red))
+        binding.tvModeInfo.text = "Режим удаления: выберите товар для удаления"
+        binding.ivModeIcon.visibility = View.VISIBLE
+
+        // Запускаем анимацию для всех карточек
+        productAdapter.startShakeAnimation()
+
+        Toast.makeText(requireContext(), "Режим удаления включен", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun exitCurrentMode() {
+        when (currentMode) {
+            Mode.EDIT -> {
+                currentMode = Mode.NORMAL
+                binding.modeBar.visibility = View.GONE
+                Toast.makeText(requireContext(), "Режим редактирования выключен", Toast.LENGTH_SHORT).show()
+            }
+            Mode.DELETE -> {
+                currentMode = Mode.NORMAL
+                binding.modeBar.visibility = View.GONE
+                // Останавливаем анимацию
+                productAdapter.stopShakeAnimation()
+                Toast.makeText(requireContext(), "Режим удаления выключен", Toast.LENGTH_SHORT).show()
+            }
+            else -> {}
+        }
     }
 
     private fun showAddProductDialog() {
@@ -197,16 +248,70 @@ class ProductsFragment : Fragment() {
                     Toast.makeText(requireContext(), "Товар обновлен", Toast.LENGTH_SHORT).show()
                 }
                 // Выходим из режима редактирования
-                exitEditMode()
+                exitCurrentMode()
             }
         })
-        dialog.setOnDialogClosedListener(object : EditProductDialogFragment.OnDialogClosedListener {
-            override fun onDialogClosed() {
-                // Если пользователь закрыл диалог без сохранения, просто выходим из режима
-                exitEditMode()
-            }
-        })
+        dialog.setOnDialogClosedListener {
+            exitCurrentMode()
+        }
         dialog.show(parentFragmentManager, EditProductDialogFragment.TAG)
+    }
+
+    private fun showDeleteConfirmationDialog(product: Product) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Удаление товара")
+            .setMessage("Вы уверены, что хотите удалить товар \"${product.name}\"?")
+            .setPositiveButton("Удалить") { _, _ ->
+                deleteProduct(product)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun deleteProduct(product: Product) {
+        Thread {
+            try {
+                Class.forName("com.mysql.jdbc.Driver")
+                val connection = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                val query = "DELETE FROM products WHERE id = ?"
+                val preparedStatement = connection.prepareStatement(query)
+                preparedStatement.setInt(1, product.id)
+
+                val rowsAffected = preparedStatement.executeUpdate()
+                preparedStatement.close()
+                connection.close()
+
+                Handler(Looper.getMainLooper()).post {
+                    if (rowsAffected > 0) {
+                        // Удаляем из списка
+                        productList.removeAll { it.id == product.id }
+                        filterProducts()
+
+                        // Удаляем изображение, если оно есть
+                        if (!product.imageUrl.isNullOrEmpty()) {
+                            val imageFile = java.io.File(product.imageUrl)
+                            if (imageFile.exists()) {
+                                imageFile.delete()
+                            }
+                        }
+
+                        Toast.makeText(requireContext(), "Товар удален", Toast.LENGTH_SHORT).show()
+
+                        // Выходим из режима удаления
+                        exitCurrentMode()
+                    } else {
+                        Toast.makeText(requireContext(), "Ошибка при удалении товара", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
     }
 
     private fun showSortDialog() {

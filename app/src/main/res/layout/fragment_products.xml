@@ -1,41 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/background"
     android:padding="12dp">
 
-    <!-- Панель режима редактирования (изначально скрыта) -->
+    <!-- Панель режима (изначально скрыта) -->
     <LinearLayout
-        android:id="@+id/editModeBar"
+        android:id="@+id/modeBar"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="@color/accent_orange"
         android:paddingStart="16dp"
         android:paddingEnd="8dp"
         android:visibility="gone"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="8dp"
+        android:elevation="4dp">
+
+        <ImageView
+            android:id="@+id/ivModeIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
 
         <TextView
-            android:id="@+id/tvEditModeInfo"
+            android:id="@+id/tvModeInfo"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Режим редактирования"
+            android:text="Режим"
             android:textColor="@android:color/white"
             android:textSize="14sp"
             android:textStyle="bold" />
 
         <ImageView
-            android:id="@+id/btnCloseEditMode"
+            android:id="@+id/btnCloseMode"
             android:layout_width="32dp"
             android:layout_height="32dp"
-
+            android:src="@drawable/ic_close"
             android:padding="6dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Закрыть режим" />

@@ -3,6 +3,8 @@ package com.example.neshinapolinadiplom.MenuList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.Animation
+import android.view.animation.AnimationUtils
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -22,6 +24,9 @@ class ProductAdapter(
     private val onItemClick: (Product) -> Unit
 ) : RecyclerView.Adapter<ProductAdapter.ProductViewHolder>() {
 
+    private var isShaking = false
+    private var selectedPosition = -1
+
     inner class ProductViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val ivImage: ImageView = itemView.findViewById(R.id.ivProductImage)
         val tvName: TextView = itemView.findViewById(R.id.tvProductName)
@@ -29,12 +34,38 @@ class ProductAdapter(
         val tvPrice: TextView = itemView.findViewById(R.id.tvPrice)
         val tvStock: TextView = itemView.findViewById(R.id.tvStock)
         val btnAction: ImageView = itemView.findViewById(R.id.btnAction)
-        val editOverlay: View = itemView.findViewById(R.id.editOverlay)
+        val rootView: View = itemView
 
         init {
             itemView.setOnClickListener {
-                onItemClick(products[adapterPosition])
+                if (isShaking) {
+                    // В режиме удаления запускаем анимацию сжатия
+                    animateSelection(adapterPosition)
+                } else {
+                    onItemClick(products[adapterPosition])
+                }
             }
+        }
+
+        private fun animateSelection(position: Int) {
+            // Сбрасываем предыдущую выбранную позицию
+            if (selectedPosition != -1 && selectedPosition != position) {
+                notifyItemChanged(selectedPosition)
+            }
+
+            selectedPosition = position
+
+            // Анимация сжатия
+            val pulseAnimation = AnimationUtils.loadAnimation(itemView.context, R.anim.pulse)
+            pulseAnimation.setAnimationListener(object : Animation.AnimationListener {
+                override fun onAnimationStart(animation: Animation) {}
+                override fun onAnimationEnd(animation: Animation) {
+                    // После анимации вызываем клик
+                    onItemClick(products[position])
+                }
+                override fun onAnimationRepeat(animation: Animation) {}
+            })
+            itemView.startAnimation(pulseAnimation)
         }
     }
 
@@ -70,9 +101,26 @@ class ProductAdapter(
         holder.tvPrice.text = "$formattedPrice ₽"
 
 
-
         // Загрузка изображения
         loadProductImage(holder.ivImage, product)
+
+        // Управление анимацией тряски
+        if (isShaking) {
+            startShakeAnimation(holder.rootView)
+        } else {
+            holder.rootView.clearAnimation()
+        }
+
+        // Подсветка выбранного элемента
+        if (position == selectedPosition) {
+            holder.rootView.alpha = 0.7f
+            holder.rootView.scaleX = 0.95f
+            holder.rootView.scaleY = 0.95f
+        } else {
+            holder.rootView.alpha = 1.0f
+            holder.rootView.scaleX = 1.0f
+            holder.rootView.scaleY = 1.0f
+        }
 
         holder.btnAction.setOnClickListener {
             if (product.stockQuantity > 0) {
@@ -81,6 +129,22 @@ class ProductAdapter(
                 Toast.makeText(context, "Товара нет в наличии", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    private fun startShakeAnimation(view: View) {
+        val shakeAnimation = AnimationUtils.loadAnimation(view.context, R.anim.shake)
+        view.startAnimation(shakeAnimation)
+    }
+
+    fun startShakeAnimation() {
+        isShaking = true
+        notifyDataSetChanged()
+    }
+
+    fun stopShakeAnimation() {
+        isShaking = false
+        selectedPosition = -1
+        notifyDataSetChanged()
     }
 
     private fun loadProductImage(imageView: ImageView, product: Product) {

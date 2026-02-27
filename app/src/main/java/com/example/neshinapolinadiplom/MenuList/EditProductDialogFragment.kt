@@ -53,8 +53,8 @@ class EditProductDialogFragment : DialogFragment() {
         this.onProductUpdatedListener = listener
     }
 
-    fun setOnDialogClosedListener(listener: OnDialogClosedListener) {
-        this.onDialogClosedListener = listener
+    fun setOnDialogClosedListener(listener: () -> Unit) {
+        //this.onDialogClosedListener = listener
     }
 
     companion object {

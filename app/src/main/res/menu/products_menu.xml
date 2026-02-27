@@ -11,4 +11,10 @@
         android:title="Редактировать"
         android:icon="@drawable/ic_edit"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_delete_products"
+        android:title="Удалить"
+        app:showAsAction="never"
+        />
 </menu>
