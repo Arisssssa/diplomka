@@ -25,7 +25,7 @@
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="180dp"
-            >
+            android:background="@drawable/bg_product_image">
 
             <ImageView
                 android:id="@+id/ivProductImage"
@@ -137,6 +137,24 @@
 
                 </LinearLayout>
 
+                <!-- Кнопка действия (ДОБАВЛЯЕМ ЭТУ КНОПКУ) -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="В корзину"
+                    android:textSize="12sp"
+                    android:paddingHorizontal="16dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    app:cornerRadius="18dp"
+                    app:backgroundTint="@color/accent_orange"
+                    app:strokeColor="@color/accent_orange"
+                    app:strokeWidth="0dp"
+                    android:textColor="@android:color/white"
+                    style="@style/Widget.Material3.Button"
+                    android:drawablePadding="4dp"
+                    android:drawableTint="@android:color/white" />
 
             </LinearLayout>
 

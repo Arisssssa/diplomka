@@ -8,7 +8,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestOptions
 import com.example.neshinapolinadiplom.R
@@ -26,6 +25,7 @@ class ProductAdapter(private var products: List<Product>) :
         val tvPrice: TextView = itemView.findViewById(R.id.tvPrice)
         val tvCategory: TextView = itemView.findViewById(R.id.tvCategory)
         val tvStock: TextView = itemView.findViewById(R.id.tvStock)
+        val btnAction: com.google.android.material.button.MaterialButton = itemView.findViewById(R.id.btnAction)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProductViewHolder {
@@ -38,22 +38,19 @@ class ProductAdapter(private var products: List<Product>) :
         val product = products[position]
         val context = holder.itemView.context
 
-        // Устанавливаем текст названия товара
+        // Название товара
         holder.tvName.text = product.name
 
-        // Устанавливаем артикул
+        // Артикул
         val articleText = product.article?.let {
             context.getString(R.string.article_template, it)
         } ?: context.getString(R.string.article_template, "—")
         holder.tvArticle.text = articleText
 
-        // Устанавливаем категорию
+        // Категория
         holder.tvCategory.text = product.categoryName ?: context.getString(R.string.no_category)
-        holder.tvCategory.setTextColor(
-            ContextCompat.getColor(context, R.color.text_secondary)
-        )
 
-        // Устанавливаем остаток
+        // Остаток и цвет статуса
         val stockText = when {
             product.stockQuantity <= 0 -> context.getString(R.string.out_of_stock)
             product.stockQuantity < 10 -> context.getString(R.string.low_stock, product.stockQuantity)
@@ -61,7 +58,6 @@ class ProductAdapter(private var products: List<Product>) :
         }
         holder.tvStock.text = stockText
 
-        // Устанавливаем цвет статуса
         val stockColor = when {
             product.stockQuantity <= 0 -> R.color.error_red
             product.stockQuantity < 10 -> R.color.warning_orange
@@ -69,7 +65,7 @@ class ProductAdapter(private var products: List<Product>) :
         }
         holder.tvStock.setTextColor(ContextCompat.getColor(context, stockColor))
 
-        // Форматируем цену
+        // Цена с форматированием
         val formatter = NumberFormat.getNumberInstance(Locale("ru", "RU"))
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 2
@@ -80,27 +76,36 @@ class ProductAdapter(private var products: List<Product>) :
             formatter.format(product.salePrice)
         }
 
-        // Устанавливаем цену
         holder.tvPrice.text = context.getString(R.string.price_template, formattedPrice)
 
-        // Загружаем изображение с улучшенной обработкой
+        // Изображение товара
         loadProductImage(holder.ivImage, product.imageUrl)
+
+        // Настраиваем кнопку в зависимости от наличия
+        if (product.stockQuantity <= 0) {
+            holder.btnAction.text = "Нет в наличии"
+            holder.btnAction.isEnabled = false
+            holder.btnAction.backgroundTintList = ContextCompat.getColorStateList(context, R.color.placeholder_gray)
+        } else {
+            holder.btnAction.text = "В корзину"
+            holder.btnAction.isEnabled = true
+            holder.btnAction.backgroundTintList = ContextCompat.getColorStateList(context, R.color.accent_orange)
+
+            holder.btnAction.setOnClickListener {
+                // TODO: Добавить логику добавления в корзину
+            }
+        }
     }
 
     private fun loadProductImage(imageView: ImageView, imageUrl: String?) {
         val context = imageView.context
 
-        // Настройки для загрузки изображений
         val requestOptions = RequestOptions()
-            .transform(RoundedCorners(8))
-            .placeholder(R.drawable.placeholder_product) // Создайте placeholder
-            .error(R.drawable.placeholder_product) // Создайте placeholder для ошибки
-            .diskCacheStrategy(DiskCacheStrategy.ALL)
-            .skipMemoryCache(false)
-            .centerCrop()
+            .transform(RoundedCorners(20))
+            .placeholder(R.drawable.placeholder_product)
+            .error(R.drawable.placeholder_product)
 
         when {
-            // Если URL начинается с http/https
             imageUrl?.startsWith("http") == true -> {
                 Glide.with(context)
                     .load(imageUrl)
@@ -108,24 +113,13 @@ class ProductAdapter(private var products: List<Product>) :
                     .into(imageView)
             }
 
-            // Если это локальный путь к файлу
             !imageUrl.isNullOrEmpty() -> {
-                // Для локальных файлов
-                if (imageUrl.startsWith("/storage") || imageUrl.startsWith("file://")) {
-                    Glide.with(context)
-                        .load("file://$imageUrl")
-                        .apply(requestOptions)
-                        .into(imageView)
-                } else {
-                    // Пытаемся загрузить как обычный URL
-                    Glide.with(context)
-                        .load(imageUrl)
-                        .apply(requestOptions)
-                        .into(imageView)
-                }
+                Glide.with(context)
+                    .load(imageUrl)
+                    .apply(requestOptions)
+                    .into(imageView)
             }
 
-            // Если нет изображения - показываем placeholder
             else -> {
                 imageView.setImageResource(R.drawable.placeholder_product)
             }
