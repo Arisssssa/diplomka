@@ -104,6 +104,17 @@
 
     </LinearLayout>
 
+
+    <Button
+        android:id="@+id/btnCreateOrder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Оформить новый заказ"
+        android:backgroundTint="@color/success_green"
+        android:layout_marginBottom="16dp"
+        android:visibility="gone" />
+
+
     <!-- Заголовок списка -->
     <TextView
         android:layout_width="wrap_content"

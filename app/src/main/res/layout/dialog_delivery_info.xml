@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Информация о заказе"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:textColor="@color/text_primary"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tvCustomerInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Загрузка данных..."
+        android:textSize="16sp"
+        android:textColor="@color/text_primary"
+        android:padding="12dp"
+        android:background="@color/card_bg"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tvDeliveryDate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Ожидаемая доставка:"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="@color/success_green"
+        android:gravity="center"
+        android:padding="12dp"
+        android:background="@color/card_bg" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Нажмите 'Подтвердить' для оформления заказа"
+        android:textSize="14sp"
+        android:textColor="@color/text_secondary"
+        android:gravity="center"
+        android:layout_marginTop="16dp" />
+
+</LinearLayout>

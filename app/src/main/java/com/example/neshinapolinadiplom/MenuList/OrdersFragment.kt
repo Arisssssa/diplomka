@@ -7,13 +7,14 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.neshinapolinadiplom.Database
 import com.example.neshinapolinadiplom.R
 import com.example.neshinapolinadiplom.SessionManager
-import com.example.neshinapolinadiplom.MenuList.OrderDetailsActivity
 import com.example.neshinapolinadiplom.databinding.FragmentOrdersBinding
 import com.example.neshinapolinadiplom.model.Order
 import com.example.neshinapolinadiplom.model.OrderItem
@@ -27,6 +28,7 @@ class OrdersFragment : Fragment() {
     private lateinit var orderAdapter: OrderAdapter
     private val orderList = mutableListOf<Order>()
     private lateinit var sessionManager: SessionManager
+    private lateinit var btnCreateOrder: Button
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -41,21 +43,47 @@ class OrdersFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         sessionManager = SessionManager(requireContext())
+        btnCreateOrder = view.findViewById(R.id.btnCreateOrder)
+
         setupRecyclerView()
+        setupCreateOrderButton()
         loadOrders()
         setupRefreshListener()
     }
 
     private fun setupRecyclerView() {
         val roleId = sessionManager.getRoleId()
-        orderAdapter = OrderAdapter(orderList, { order ->
-            openOrderDetails(order)
-        }, roleId)
+
+        // Для ролей 1 и 3 добавляем обработчик отмены
+        val onCancelClick = if (roleId == 1 || roleId == 3) {
+            { order: Order -> showCancelConfirmation(order) }
+        } else {
+            null
+        }
+
+        orderAdapter = OrderAdapter(
+            orderList,
+            { order -> openOrderDetails(order) },
+            onCancelClick,
+            roleId
+        )
 
         binding.recyclerViewOrders.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = orderAdapter
             setHasFixedSize(true)
+        }
+    }
+
+    private fun setupCreateOrderButton() {
+        val roleId = sessionManager.getRoleId()
+        if (roleId == 4) {
+            btnCreateOrder.visibility = View.VISIBLE
+            btnCreateOrder.setOnClickListener {
+                startActivity(Intent(requireContext(), CreateOrderActivity::class.java))
+            }
+        } else {
+            btnCreateOrder.visibility = View.GONE
         }
     }
 
@@ -69,6 +97,77 @@ class OrdersFragment : Fragment() {
         val intent = Intent(requireContext(), OrderDetailsActivity::class.java)
         intent.putExtra("order", order)
         startActivity(intent)
+    }
+
+    private fun showCancelConfirmation(order: Order) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Отмена заказа")
+            .setMessage("Вы уверены, что хотите отменить заказ ${order.orderNumber}?")
+            .setPositiveButton("Да, отменить") { _, _ ->
+                cancelOrder(order)
+            }
+            .setNegativeButton("Нет", null)
+            .show()
+    }
+
+    private fun cancelOrder(order: Order) {
+        // Показываем прогресс
+        binding.progressBar.visibility = View.VISIBLE
+
+        Thread {
+            try {
+                Class.forName("com.mysql.jdbc.Driver")
+                val connection = DriverManager.getConnection(
+                    Database.URL,
+                    Database.USER,
+                    Database.PASS
+                )
+
+                // Обновляем статус заказа на "отменен"
+                val updateQuery = """
+                    UPDATE orders 
+                    SET status = 'отменен', updated_at = NOW() 
+                    WHERE id = ?
+                """.trimIndent()
+
+                val stmt = connection.prepareStatement(updateQuery)
+                stmt.setInt(1, order.id)
+                val rowsUpdated = stmt.executeUpdate()
+                stmt.close()
+                connection.close()
+
+                Handler(Looper.getMainLooper()).post {
+                    binding.progressBar.visibility = View.GONE
+
+                    if (rowsUpdated > 0) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Заказ ${order.orderNumber} отменен",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        // Обновляем список заказов
+                        loadOrders()
+                    } else {
+                        Toast.makeText(
+                            requireContext(),
+                            "Ошибка при отмене заказа",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Handler(Looper.getMainLooper()).post {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(
+                        requireContext(),
+                        "Ошибка: ${e.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun loadOrders() {
@@ -91,7 +190,6 @@ class OrdersFragment : Fragment() {
 
                 // Формируем запрос в зависимости от роли
                 val query = if (roleId == 4) {
-                    // Для role 4 - только свои заказы
                     """
                         SELECT o.*, 
                                u.login as created_by_name,
@@ -103,7 +201,6 @@ class OrdersFragment : Fragment() {
                         ORDER BY o.created_at DESC
                     """.trimIndent()
                 } else {
-                    // Для role 1,2,3 - все заказы
                     """
                         SELECT o.*, 
                                u.login as created_by_name,
@@ -199,7 +296,7 @@ class OrdersFragment : Fragment() {
                     if (orders.isEmpty()) {
                         binding.tvEmpty.visibility = View.VISIBLE
                         binding.tvEmpty.text = if (roleId == 4) {
-                            "У вас пока нет заказов"
+                            "У вас пока нет заказов. Нажмите кнопку ниже, чтобы создать первый заказ!"
                         } else {
                             "Заказы отсутствуют"
                         }

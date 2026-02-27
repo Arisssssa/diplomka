@@ -3,6 +3,7 @@ package com.example.neshinapolinadiplom.MenuList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.TextView
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
@@ -17,6 +18,7 @@ import java.util.Locale
 class OrderAdapter(
     private var orders: List<Order>,
     private val onItemClick: (Order) -> Unit,
+    private val onCancelClick: ((Order) -> Unit)? = null,
     private val roleId: Int
 ) : RecyclerView.Adapter<OrderAdapter.OrderViewHolder>() {
 
@@ -30,10 +32,15 @@ class OrderAdapter(
         val tvStatus: TextView = itemView.findViewById(R.id.tvStatus)
         val tvItemsCount: TextView = itemView.findViewById(R.id.tvItemsCount)
         val tvTotalAmount: TextView = itemView.findViewById(R.id.tvTotalAmount)
+        val btnCancelOrder: Button = itemView.findViewById(R.id.btnCancelOrder)
 
         init {
             itemView.setOnClickListener {
                 onItemClick(orders[adapterPosition])
+            }
+
+            btnCancelOrder.setOnClickListener {
+                onCancelClick?.invoke(orders[adapterPosition])
             }
         }
     }
@@ -77,7 +84,7 @@ class OrderAdapter(
         holder.tvTotalAmount.text = "${formatter.format(order.totalAmount.toLong())} ₽"
 
         // Статус заказа
-        holder.tvStatus.text = when (order.status.lowercase()) {
+        val statusText = when (order.status.lowercase()) {
             "новый" -> "Новый"
             "в обработке" -> "В обработке"
             "подтвержден" -> "Подтвержден"
@@ -85,6 +92,7 @@ class OrderAdapter(
             "отменен" -> "Отменен"
             else -> order.status
         }
+        holder.tvStatus.text = statusText
 
         // Цвет статуса
         val statusColor = when (order.status.lowercase()) {
@@ -95,6 +103,16 @@ class OrderAdapter(
             else -> R.color.text_secondary
         }
         holder.tvStatus.setTextColor(ContextCompat.getColor(context, statusColor))
+
+        // Показываем кнопку отмены для ролей 1 и 3, если заказ можно отменить
+        val canCancel = (roleId == 1 || roleId == 3) &&
+                order.status.lowercase() !in listOf("доставлен", "отменен")
+
+        if (canCancel) {
+            holder.btnCancelOrder.visibility = View.VISIBLE
+        } else {
+            holder.btnCancelOrder.visibility = View.GONE
+        }
 
         // Для разных ролей показываем разную информацию
         when (roleId) {

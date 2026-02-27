@@ -89,6 +89,20 @@
             android:textColor="@color/text_secondary"
             android:layout_marginBottom="8dp" />
 
+
+        <!-- Добавьте эту кнопку после tvTotalAmount или в подходящее место -->
+        <Button
+            android:id="@+id/btnCancelOrder"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:text="Отменить"
+            android:textSize="12sp"
+            android:textColor="@color/white"
+            android:backgroundTint="@color/error_red"
+            android:visibility="gone"
+            android:layout_marginTop="8dp"
+            android:layout_gravity="end" />
+
         <!-- Нижняя строка: количество товаров и сумма -->
         <LinearLayout
             android:layout_width="match_parent"

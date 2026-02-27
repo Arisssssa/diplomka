@@ -114,6 +114,8 @@
             android:name=".MenuList.OrderDetailsActivity"
             android:parentActivityName=".MainActivity" />
 
+        <activity android:name=".MenuList.CreateOrderActivity" />
+
 
 
 
