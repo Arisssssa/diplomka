@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardView"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp"
     app:cardCornerRadius="8dp"
     app:cardElevation="2dp"
-    app:cardBackgroundColor="#2A2A3C">
+    app:cardBackgroundColor="#2A2A3C"
+    app:cardPreventCornerOverlap="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,6 +16,7 @@
         android:orientation="vertical"
         android:padding="12dp">
 
+        <!-- Верхняя строка: номер заказа и кнопка удаления -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -25,10 +28,47 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="№12345"
+                android:text="Заказ №123"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/buttonDelete"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:src="@drawable/ic_delete"
+                android:background="?selectableItemBackgroundBorderless"
+                android:visibility="gone"
+                app:tint="#FF4444" />
+
+        </LinearLayout>
+
+        <!-- Клиент -->
+        <TextView
+            android:id="@+id/textCustomerName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Иван Иванов"
+            android:textColor="#CCCCCC"
+            android:textSize="14sp"
+            android:layout_marginTop="4dp" />
+
+        <!-- Дата и сумма -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <TextView
+                android:id="@+id/textDate"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="01.01.2024 15:30"
+                android:textColor="#AAAAAA"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/textAmount"
@@ -41,46 +81,28 @@
 
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/textCustomerName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Иван Петров"
-            android:textColor="#CCCCCC"
-            android:textSize="14sp" />
-
+        <!-- Продавец и количество товаров -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:layout_marginTop="4dp">
 
             <TextView
-                android:id="@+id/textDate"
+                android:id="@+id/textSeller"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="15.03.2024 14:30"
-                android:textColor="#808080"
+                android:text="Продавец: Анна"
+                android:textColor="#AAAAAA"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/textItemsCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="3 шт."
-                android:textColor="#808080"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/textSeller"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Менеджер"
-                android:textColor="#2196F3"
+                android:text="5 шт."
+                android:textColor="#AAAAAA"
                 android:textSize="12sp" />
 
         </LinearLayout>

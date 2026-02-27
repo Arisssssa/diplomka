@@ -6,21 +6,26 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.neshinapolinadiplom.Database
 import com.example.neshinapolinadiplom.R
 import com.example.neshinapolinadiplom.SessionManager
 import com.example.neshinapolinadiplom.databinding.FragmentSalesBinding
+import com.example.neshinapolinadiplom.databinding.DialogAddSaleBinding
+import com.example.neshinapolinadiplom.model.Sales
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import com.example.neshinapolinadiplom.model.Sales
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.sql.DriverManager
+import java.sql.Timestamp
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -41,6 +46,10 @@ class SalesFragment : Fragment() {
     private var dateFilter: DateFilter = DateFilter.ALL
     private var selectedSale: Sales? = null
 
+    private var dialogBinding: DialogAddSaleBinding? = null
+    private var selectedOrder: OrderInfo? = null
+    private val ordersList = mutableListOf<OrderInfo>()
+
     private enum class DateFilter {
         ALL, TODAY, WEEK, MONTH
     }
@@ -60,6 +69,7 @@ class SalesFragment : Fragment() {
         setupToolbar()
         setupSearch()
         setupFilterButtons()
+        setupActionButtons()
         setupRecyclerView()
 
         loadSales()
@@ -118,19 +128,214 @@ class SalesFragment : Fragment() {
         binding.chipMonth.isChecked = dateFilter == DateFilter.MONTH
     }
 
+    private fun setupActionButtons() {
+        if (currentRoleId == 1 || currentRoleId == 3) {
+            binding.buttonAdd.visibility = View.VISIBLE
+            binding.buttonAdd.setOnClickListener {
+                showAddSaleDialog()
+            }
+
+            binding.buttonDelete.visibility = View.VISIBLE
+            binding.buttonDelete.isEnabled = false
+            binding.buttonDelete.alpha = 0.5f
+
+            binding.buttonDelete.setOnClickListener {
+                selectedSale?.let { sale ->
+                    showDeleteDialog(sale)
+                } ?: Toast.makeText(requireContext(), "Сначала выберите продажу", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            binding.buttonAdd.visibility = View.GONE
+            binding.buttonDelete.visibility = View.GONE
+        }
+    }
+
     private fun setupRecyclerView() {
         adapter = SalesAdapter(
             sales = filteredSales,
             onItemClick = { sale ->
                 selectedSale = sale
+
+                if (currentRoleId == 1 || currentRoleId == 3) {
+                    binding.buttonDelete.isEnabled = true
+                    binding.buttonDelete.alpha = 1.0f
+                }
+
                 showSaleDetailsDialog(sale)
             },
-            currentRoleId = currentRoleId
+            currentRoleId = currentRoleId,
+            onDeleteClick = { sale ->
+                if (currentRoleId == 1 || currentRoleId == 3) {
+                    showDeleteDialog(sale)
+                }
+            }
         )
 
         binding.recyclerViewSales.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@SalesFragment.adapter
+        }
+    }
+
+    private fun showAddSaleDialog() {
+        dialogBinding = DialogAddSaleBinding.inflate(layoutInflater)
+        selectedOrder = null
+
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Добавить продажу")
+            .setView(dialogBinding!!.root)
+            .setPositiveButton("Сохранить", null)
+            .setNegativeButton("Отмена", null)
+            .show()
+
+        loadOrdersForSpinner()
+
+        val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        dialogBinding!!.editTextDate.setText(dateFormat.format(Date()))
+
+        setupOrdersSpinner()
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val amountStr = dialogBinding!!.editTextAmount.text.toString().trim()
+            val paymentMethod = when (dialogBinding!!.radioGroupPaymentMethod.checkedRadioButtonId) {
+                R.id.radioCash -> "наличные"
+                R.id.radioCard -> "карта"
+                else -> "наличные"
+            }
+            val dateStr = dialogBinding!!.editTextDate.text.toString().trim()
+
+            if (amountStr.isEmpty()) {
+                Toast.makeText(requireContext(), "Введите сумму", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val amount = try {
+                BigDecimal(amountStr)
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), "Некорректная сумма", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val date = try {
+                val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                Timestamp(sdf.parse(dateStr).time)
+            } catch (e: Exception) {
+                Timestamp(System.currentTimeMillis())
+            }
+
+            addSale(selectedOrder?.id, amount, paymentMethod, date)
+            dialog.dismiss()
+        }
+    }
+
+    private fun setupOrdersSpinner() {
+        val adapter = object : ArrayAdapter<OrderInfo>(
+            requireContext(),
+            android.R.layout.simple_spinner_item,
+            ordersList
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = super.getView(position, convertView, parent)
+                val textView = view as android.widget.TextView
+                val order = getItem(position)
+                textView.text = if (order?.id == -1) {
+                    "Без заказа"
+                } else {
+                    val statusEmoji = when (order?.status?.lowercase()) {
+                        "завершен" -> "✅ "
+                        "в работе" -> "🔄 "
+                        "новый" -> "🆕 "
+                        else -> "📋 "
+                    }
+                    "$statusEmoji${order?.orderNumber} - ${order?.customerName} (${order?.totalAmount} ₽)"
+                }
+                textView.setTextColor(android.graphics.Color.WHITE)
+                return view
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = super.getDropDownView(position, convertView, parent)
+                val textView = view as android.widget.TextView
+                val order = getItem(position)
+                textView.text = if (order?.id == -1) {
+                    "Без заказа"
+                } else {
+                    val statusEmoji = when (order?.status?.lowercase()) {
+                        "завершен" -> "✅ "
+                        "в работе" -> "🔄 "
+                        "новый" -> "🆕 "
+                        else -> "📋 "
+                    }
+                    "$statusEmoji${order?.orderNumber} - ${order?.customerName} (${order?.totalAmount} ₽)"
+                }
+                textView.setTextColor(android.graphics.Color.BLACK)
+                return view
+            }
+        }
+
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        dialogBinding!!.spinnerOrders.adapter = adapter
+
+        dialogBinding!!.spinnerOrders.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectedOrder = ordersList[position]
+                if (selectedOrder?.id != -1 && selectedOrder?.status?.lowercase() == "завершен") {
+                    dialogBinding!!.editTextAmount.setText(selectedOrder?.totalAmount?.toString())
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun loadOrdersForSpinner() {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+                val stmt = conn.prepareStatement("""
+                    SELECT id, order_number, customer_name, total_amount, status 
+                    FROM orders 
+                    ORDER BY 
+                        CASE 
+                            WHEN status = 'завершен' THEN 1
+                            WHEN status = 'в работе' THEN 2
+                            WHEN status = 'новый' THEN 3
+                            ELSE 4
+                        END,
+                        created_at DESC
+                """.trimIndent())
+
+                val rs = stmt.executeQuery()
+                val orders = mutableListOf<OrderInfo>()
+
+                orders.add(OrderInfo(-1, "Без заказа", null, BigDecimal.ZERO, ""))
+
+                while (rs.next()) {
+                    orders.add(OrderInfo(
+                        id = rs.getInt("id"),
+                        orderNumber = rs.getString("order_number"),
+                        customerName = rs.getString("customer_name"),
+                        totalAmount = rs.getBigDecimal("total_amount"),
+                        status = rs.getString("status")
+                    ))
+                }
+
+                rs.close()
+                stmt.close()
+                conn.close()
+
+                withContext(Dispatchers.Main) {
+                    ordersList.clear()
+                    ordersList.addAll(orders)
+
+                    val spinnerAdapter = dialogBinding?.spinnerOrders?.adapter
+                    if (spinnerAdapter is ArrayAdapter<*>) {
+                        spinnerAdapter.notifyDataSetChanged()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -153,16 +358,25 @@ class SalesFragment : Fragment() {
             .show()
     }
 
+    private fun showDeleteDialog(sale: Sales) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Удаление продажи")
+            .setMessage("Вы уверены, что хотите удалить продажу №${sale.id} на сумму ${sale.totalAmount} ₽?")
+            .setPositiveButton("Удалить") { _, _ ->
+                deleteSale(sale.id)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
     private fun filterSales() {
         val filtered = sales.filter { sale ->
-            // Текстовый фильтр
             val matchesSearch = if (currentFilter.isEmpty()) true else {
                 sale.orderNumber?.lowercase()?.contains(currentFilter) == true ||
                         sale.customerName?.lowercase()?.contains(currentFilter) == true ||
                         sale.soldByName.lowercase().contains(currentFilter)
             }
 
-            // Фильтр по дате
             val matchesDate = when (dateFilter) {
                 DateFilter.ALL -> true
                 DateFilter.TODAY -> {
@@ -192,10 +406,84 @@ class SalesFragment : Fragment() {
 
         binding.textEmpty.visibility = if (filteredSales.isEmpty()) View.VISIBLE else View.GONE
         binding.textTotalAmount.text = "Общая сумма: ${calculateTotal(filtered)} ₽"
+
+        selectedSale = null
+        if (currentRoleId == 1 || currentRoleId == 3) {
+            binding.buttonDelete.isEnabled = false
+            binding.buttonDelete.alpha = 0.5f
+        }
     }
 
     private fun calculateTotal(sales: List<Sales>): BigDecimal {
         return sales.fold(BigDecimal.ZERO) { acc, sale -> acc.add(sale.totalAmount) }
+    }
+
+    private fun addSale(orderId: Int?, amount: BigDecimal, paymentMethod: String, date: Timestamp) {
+        binding.progressBar.visibility = View.VISIBLE
+
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                val stmt = conn.prepareStatement(
+                    "INSERT INTO sales (order_id, sold_by, sale_date, total_amount, payment_method) VALUES (?, ?, ?, ?, ?)"
+                )
+
+                if (orderId != null && orderId != -1) {
+                    stmt.setInt(1, orderId)
+                } else {
+                    stmt.setNull(1, java.sql.Types.INTEGER)
+                }
+
+                stmt.setInt(2, currentUserId)
+                stmt.setTimestamp(3, date)
+                stmt.setBigDecimal(4, amount)
+                stmt.setString(5, paymentMethod)
+
+                stmt.executeUpdate()
+                stmt.close()
+                conn.close()
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "Продажа добавлена", Toast.LENGTH_SHORT).show()
+                    loadSales()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun deleteSale(saleId: Int) {
+        binding.progressBar.visibility = View.VISIBLE
+
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                val stmt = conn.prepareStatement("DELETE FROM sales WHERE id = ?")
+                stmt.setInt(1, saleId)
+                stmt.executeUpdate()
+
+                stmt.close()
+                conn.close()
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "Продажа удалена", Toast.LENGTH_SHORT).show()
+                    loadSales()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun loadSales() {
@@ -205,7 +493,6 @@ class SalesFragment : Fragment() {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
-                // Для админов показываем все продажи, для обычных пользователей - только их
                 val query = if (currentRoleId == 1 || currentRoleId == 3) {
                     """
                     SELECT s.*, o.order_number, o.customer_name, 
@@ -241,18 +528,20 @@ class SalesFragment : Fragment() {
 
                 val loadedSales = mutableListOf<Sales>()
                 while (rs.next()) {
-                    loadedSales.add(Sales(
-                        id = rs.getInt("id"),
-                        orderId = rs.getInt("order_id").takeIf { !rs.wasNull() },
-                        soldBy = rs.getInt("sold_by"),
-                        soldByName = "${rs.getString("first_name")} ${rs.getString("last_name")}",
-                        saleDate = rs.getTimestamp("sale_date"),
-                        totalAmount = rs.getBigDecimal("total_amount"),
-                        paymentMethod = rs.getString("payment_method"),
-                        orderNumber = rs.getString("order_number"),
-                        customerName = rs.getString("customer_name"),
-                        itemsCount = rs.getInt("items_count")
-                    ))
+                    loadedSales.add(
+                        Sales(
+                            id = rs.getInt("id"),
+                            orderId = rs.getInt("order_id").takeIf { !rs.wasNull() },
+                            soldBy = rs.getInt("sold_by"),
+                            soldByName = "${rs.getString("first_name")} ${rs.getString("last_name")}",
+                            saleDate = rs.getTimestamp("sale_date"),
+                            totalAmount = rs.getBigDecimal("total_amount"),
+                            paymentMethod = rs.getString("payment_method"),
+                            orderNumber = rs.getString("order_number"),
+                            customerName = rs.getString("customer_name"),
+                            itemsCount = rs.getInt("items_count")
+                        )
+                    )
                 }
 
                 rs.close()
@@ -280,5 +569,14 @@ class SalesFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        dialogBinding = null
     }
+
+    data class OrderInfo(
+        val id: Int,
+        val orderNumber: String,
+        val customerName: String?,
+        val totalAmount: BigDecimal,
+        val status: String = ""
+    )
 }

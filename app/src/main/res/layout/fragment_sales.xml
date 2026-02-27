@@ -4,52 +4,44 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#1A1A2E">
+    android:background="#1E1E2F">
 
     <!-- Toolbar -->
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="30dp"
+        android:layout_height="?attr/actionBarSize"
         android:background="#2A2A3C"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:titleTextColor="#FFFFFF" />
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        app:titleTextColor="#FFFFFF"
+        app:navigationIcon="@drawable/ic_arrow_back" />
 
-    <!-- Панель поиска -->
-    <LinearLayout
+    <!-- Поиск -->
+    <EditText
+        android:id="@+id/editTextSearch"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:background="#2A2A3C">
-
-        <EditText
-            android:id="@+id/editTextSearch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_search"
-            android:drawablePadding="8dp"
-            android:drawableTint="#808080"
-            android:hint="Поиск по номеру или клиенту..."
-            android:padding="12dp"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#808080" />
-
-    </LinearLayout>
+        android:layout_margin="16dp"
+        android:hint="Поиск по номеру, клиенту или продавцу"
+        android:textColorHint="#808080"
+        android:textColor="#FFFFFF"
+        android:background="@drawable/bg_search"
+        android:padding="12dp"
+        android:drawablePadding="8dp" />
 
     <!-- Фильтры по дате -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#2A2A3C"
-        android:paddingVertical="8dp">
+        android:layout_marginBottom="8dp"
+        android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="8dp"
-            app:singleSelection="true"
-            app:selectionRequired="true">
+            android:layout_marginStart="16dp"
+            app:singleLine="true"
+            app:singleSelection="true">
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipAll"
@@ -57,10 +49,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Все"
-                android:checked="true"
                 android:textColor="#FFFFFF"
                 app:chipBackgroundColor="#2A2A3C"
-                app:chipStrokeColor="#808080" />
+                app:chipStrokeColor="#4CAF50"
+                app:chipStrokeWidth="1dp"
+                app:checkedIconVisible="false" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipToday"
@@ -70,7 +63,9 @@
                 android:text="Сегодня"
                 android:textColor="#FFFFFF"
                 app:chipBackgroundColor="#2A2A3C"
-                app:chipStrokeColor="#808080" />
+                app:chipStrokeColor="#4CAF50"
+                app:chipStrokeWidth="1dp"
+                app:checkedIconVisible="false" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipWeek"
@@ -80,7 +75,9 @@
                 android:text="Неделя"
                 android:textColor="#FFFFFF"
                 app:chipBackgroundColor="#2A2A3C"
-                app:chipStrokeColor="#808080" />
+                app:chipStrokeColor="#4CAF50"
+                app:chipStrokeWidth="1dp"
+                app:checkedIconVisible="false" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipMonth"
@@ -90,50 +87,83 @@
                 android:text="Месяц"
                 android:textColor="#FFFFFF"
                 app:chipBackgroundColor="#2A2A3C"
-                app:chipStrokeColor="#808080" />
+                app:chipStrokeColor="#4CAF50"
+                app:chipStrokeWidth="1dp"
+                app:checkedIconVisible="false" />
 
         </com.google.android.material.chip.ChipGroup>
+
     </HorizontalScrollView>
 
-    <!-- Итого -->
+    <!-- Кнопки действий -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:layout_marginBottom="8dp">
+
+        <Button
+            android:id="@+id/buttonAdd"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="Добавить"
+            android:backgroundTint="#4CAF50"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/buttonDelete"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Удалить"
+            android:backgroundTint="#FF4444"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- Общая сумма -->
     <TextView
         android:id="@+id/textTotalAmount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="16dp"
         android:text="Общая сумма: 0 ₽"
-        android:textColor="#4CAF50"
+        android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:background="#2A2A3C" />
-
-    <!-- Прогресс-бар -->
-    <ProgressBar
-        android:id="@+id/progressBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginTop="32dp"
-        android:visibility="gone" />
-
-    <!-- Пустой список -->
-    <TextView
-        android:id="@+id/textEmpty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginTop="32dp"
-        android:text="Продажи не найдены"
-        android:textSize="16sp"
-        android:textColor="#808080"
-        android:visibility="gone" />
+        android:background="#2A2A3C"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="8dp"
+        android:gravity="center" />
 
     <!-- RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewSales"
         android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:padding="8dp" />
+
+    <!-- Пустое состояние -->
+    <TextView
+        android:id="@+id/textEmpty"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="8dp"
-        android:clipToPadding="false" />
+        android:text="Нет продаж"
+        android:textColor="#808080"
+        android:textSize="18sp"
+        android:gravity="center"
+        android:visibility="gone" />
+
+    <!-- ProgressBar -->
+    <ProgressBar
+        android:id="@+id/progressBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
 
 </LinearLayout>
