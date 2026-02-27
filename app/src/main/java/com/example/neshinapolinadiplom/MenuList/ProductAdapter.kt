@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -12,6 +13,7 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestOptions
 import com.example.neshinapolinadiplom.R
 import com.example.neshinapolinadiplom.model.Product
+import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -21,11 +23,10 @@ class ProductAdapter(private var products: List<Product>) :
     inner class ProductViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val ivImage: ImageView = itemView.findViewById(R.id.ivProductImage)
         val tvName: TextView = itemView.findViewById(R.id.tvProductName)
-        val tvArticle: TextView = itemView.findViewById(R.id.tvArticle)
-        val tvPrice: TextView = itemView.findViewById(R.id.tvPrice)
         val tvCategory: TextView = itemView.findViewById(R.id.tvCategory)
+        val tvPrice: TextView = itemView.findViewById(R.id.tvPrice)
         val tvStock: TextView = itemView.findViewById(R.id.tvStock)
-        val btnAction: com.google.android.material.button.MaterialButton = itemView.findViewById(R.id.btnAction)
+        val btnAction: ImageView = itemView.findViewById(R.id.btnAction)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProductViewHolder {
@@ -38,23 +39,13 @@ class ProductAdapter(private var products: List<Product>) :
         val product = products[position]
         val context = holder.itemView.context
 
-        // Название товара
         holder.tvName.text = product.name
+        holder.tvCategory.text = product.categoryName ?: "Без категории"
 
-        // Артикул
-        val articleText = product.article?.let {
-            context.getString(R.string.article_template, it)
-        } ?: context.getString(R.string.article_template, "—")
-        holder.tvArticle.text = articleText
-
-        // Категория
-        holder.tvCategory.text = product.categoryName ?: context.getString(R.string.no_category)
-
-        // Остаток и цвет статуса
         val stockText = when {
-            product.stockQuantity <= 0 -> context.getString(R.string.out_of_stock)
-            product.stockQuantity < 10 -> context.getString(R.string.low_stock, product.stockQuantity)
-            else -> context.getString(R.string.in_stock)
+            product.stockQuantity <= 0 -> "Нет в наличии"
+            product.stockQuantity < 10 -> "Осталось: ${product.stockQuantity}"
+            else -> "В наличии"
         }
         holder.tvStock.text = stockText
 
@@ -63,64 +54,91 @@ class ProductAdapter(private var products: List<Product>) :
             product.stockQuantity < 10 -> R.color.warning_orange
             else -> R.color.success_green
         }
-        holder.tvStock.setTextColor(ContextCompat.getColor(context, stockColor))
+        holder.tvStock.setBackgroundColor(ContextCompat.getColor(context, stockColor))
 
-        // Цена с форматированием
         val formatter = NumberFormat.getNumberInstance(Locale("ru", "RU"))
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 2
+        val formattedPrice = formatter.format(product.salePrice.toLong())
+        holder.tvPrice.text = "$formattedPrice ₽"
 
-        val formattedPrice = if (product.salePrice % 1 == 0.0) {
-            formatter.format(product.salePrice.toLong())
-        } else {
-            formatter.format(product.salePrice)
-        }
 
-        holder.tvPrice.text = context.getString(R.string.price_template, formattedPrice)
 
-        // Изображение товара
-        loadProductImage(holder.ivImage, product.imageUrl)
+        // Загрузка изображения (поддерживает как URL, так и локальные файлы)
+        loadProductImage(holder.ivImage, product)
 
-        // Настраиваем кнопку в зависимости от наличия
-        if (product.stockQuantity <= 0) {
-            holder.btnAction.text = "Нет в наличии"
-            holder.btnAction.isEnabled = false
-            holder.btnAction.backgroundTintList = ContextCompat.getColorStateList(context, R.color.placeholder_gray)
-        } else {
-            holder.btnAction.text = "В корзину"
-            holder.btnAction.isEnabled = true
-            holder.btnAction.backgroundTintList = ContextCompat.getColorStateList(context, R.color.accent_orange)
-
-            holder.btnAction.setOnClickListener {
-                // TODO: Добавить логику добавления в корзину
+        holder.btnAction.setOnClickListener {
+            if (product.stockQuantity > 0) {
+                Toast.makeText(context, "Добавлено в корзину: ${product.name}", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Товара нет в наличии", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    private fun loadProductImage(imageView: ImageView, imageUrl: String?) {
+    private fun loadProductImage(imageView: ImageView, product: Product) {
         val context = imageView.context
 
         val requestOptions = RequestOptions()
-            .transform(RoundedCorners(20))
+            .transform(RoundedCorners(12))
             .placeholder(R.drawable.placeholder_product)
             .error(R.drawable.placeholder_product)
+            .centerCrop()
 
         when {
-            imageUrl?.startsWith("http") == true -> {
+            // Если есть URL из БД
+            !product.imageUrl.isNullOrEmpty() -> {
+                val imageFile = File(product.imageUrl)
+
+                // Проверяем, существует ли файл
+                if (imageFile.exists()) {
+                    // Загружаем из файла
+                    Glide.with(context)
+                        .load(imageFile)
+                        .apply(requestOptions)
+                        .into(imageView)
+
+                    android.util.Log.d("PRODUCT_IMAGE", "Загружаем из файла: ${product.imageUrl}")
+                } else {
+                    // Если файл не найден, пробуем загрузить как URL
+                    Glide.with(context)
+                        .load(product.imageUrl)
+                        .apply(requestOptions)
+                        .into(imageView)
+
+                    android.util.Log.d("PRODUCT_IMAGE", "Загружаем как URL: ${product.imageUrl}")
+                }
+            }
+
+            // Тестовые изображения по названию (если нет своего фото)
+            product.name.contains("Фитнес-браслет", ignoreCase = true) -> {
                 Glide.with(context)
-                    .load(imageUrl)
+                    .load("https://picsum.photos/id/20/400/400")
                     .apply(requestOptions)
                     .into(imageView)
             }
 
-            !imageUrl.isNullOrEmpty() -> {
+            product.name.contains("Наушники", ignoreCase = true) -> {
                 Glide.with(context)
-                    .load(imageUrl)
+                    .load("https://picsum.photos/id/26/400/400")
+                    .apply(requestOptions)
+                    .into(imageView)
+            }
+
+            product.name.contains("MacBook", ignoreCase = true) -> {
+                Glide.with(context)
+                    .load("https://picsum.photos/id/0/400/400")
+                    .apply(requestOptions)
+                    .into(imageView)
+            }
+
+            product.name.contains("Samsung", ignoreCase = true) -> {
+                Glide.with(context)
+                    .load("https://picsum.photos/id/1/400/400")
                     .apply(requestOptions)
                     .into(imageView)
             }
 
             else -> {
+                // Заглушка по умолчанию
                 imageView.setImageResource(R.drawable.placeholder_product)
             }
         }

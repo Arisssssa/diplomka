@@ -5,11 +5,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="16dp"
-    android:layout_marginEnd="16dp"
-    android:layout_marginBottom="12dp"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="4dp"
+    android:layout_margin="4dp"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="2dp"
     app:cardBackgroundColor="@color/card_bg"
     app:strokeColor="@color/border_gray"
     app:strokeWidth="0.5dp"
@@ -18,14 +16,15 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="0dp">
+        android:orientation="vertical">
 
-        <!-- Изображение товара с градиентом -->
+        <!-- Изображение товара (квадратное) -->
         <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:background="@drawable/bg_product_image">
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_product_image"
+            android:minHeight="150dp">
 
             <ImageView
                 android:id="@+id/ivProductImage"
@@ -35,36 +34,37 @@
                 android:contentDescription="@string/product_image_description"
                 android:src="@drawable/placeholder_product" />
 
-            <!-- Бейдж категории -->
+
+            <!-- Бейдж скидки (опционально) -->
             <TextView
-                android:id="@+id/tvCategory"
+                android:id="@+id/tvDiscount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentTop="true"
-                android:layout_alignParentEnd="true"
-                android:layout_margin="12dp"
-                android:text="Категория"
+                android:layout_alignParentStart="true"
+                android:layout_margin="8dp"
+                android:text="-20%"
                 android:textSize="11sp"
                 android:textColor="@android:color/white"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
+                android:background="@color/accent_orange"
+                android:visibility="gone"
+                android:maxLines="1" />
 
             <!-- Бейдж остатка -->
             <TextView
                 android:id="@+id/tvStock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_alignParentBottom="true"
-                android:layout_alignParentStart="true"
-                android:layout_margin="12dp"
+                android:layout_alignParentTop="true"
+                android:layout_alignParentEnd="true"
+                android:layout_margin="8dp"
                 android:text="@string/in_stock"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textColor="@android:color/white"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
-                android:background="@drawable/bg_stock_badge"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:maxLines="1" />
 
         </RelativeLayout>
@@ -74,7 +74,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="8dp">
+
+            <!-- Категория (мелким шрифтом) -->
+            <TextView
+                android:id="@+id/tvCategory"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Категория"
+                android:textSize="9sp"
+                android:textColor="@color/text_secondary"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginBottom="2dp" />
 
             <!-- Название товара -->
             <TextView
@@ -82,79 +94,83 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/product_name_placeholder"
-                android:textSize="16sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
                 android:maxLines="2"
                 android:ellipsize="end"
-                android:lineSpacingExtra="2dp" />
+                android:lineSpacingExtra="1dp"
+                android:layout_marginBottom="2dp" />
 
-            <!-- Артикул -->
+            <!-- Артикул (скрыт для компактности, можно показывать при необходимости) -->
             <TextView
                 android:id="@+id/tvArticle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/article_placeholder"
-                android:textSize="12sp"
+                android:textSize="9sp"
                 android:textColor="@color/text_secondary"
-                android:layout_marginTop="4dp"
-                android:drawablePadding="4dp"
-                android:drawableTint="@color/text_secondary" />
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:visibility="gone" />
 
-            <!-- Цена и кнопка -->
+            <!-- Рейтинг (опционально) -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                   />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="4.5"
+                    android:textSize="10sp"
+                    android:textColor="@color/text_primary"
+                    android:layout_marginStart="2dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="(120)"
+                    android:textSize="9sp"
+                    android:textColor="@color/text_secondary"
+                    android:layout_marginStart="2dp" />
+
+            </LinearLayout>
+
+            <!-- Цена -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="4dp">
 
-                <!-- Цена -->
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tvPrice"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:text="@string/price_placeholder"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/accent_orange" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Цена"
-                        android:textSize="11sp"
-                        android:textColor="@color/text_secondary"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.05" />
-
-                    <TextView
-                        android:id="@+id/tvPrice"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/price_placeholder"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/accent_orange"
-                        android:letterSpacing="0.02" />
-
-                </LinearLayout>
-
-                <!-- Кнопка действия (ДОБАВЛЯЕМ ЭТУ КНОПКУ) -->
-                <com.google.android.material.button.MaterialButton
+                <!-- Кнопка добавления в корзину (иконка) -->
+                <ImageView
                     android:id="@+id/btnAction"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="В корзину"
-                    android:textSize="12sp"
-                    android:paddingHorizontal="16dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    app:cornerRadius="18dp"
-                    app:backgroundTint="@color/accent_orange"
-                    app:strokeColor="@color/accent_orange"
-                    app:strokeWidth="0dp"
-                    android:textColor="@android:color/white"
-                    style="@style/Widget.Material3.Button"
-                    android:drawablePadding="4dp"
-                    android:drawableTint="@android:color/white" />
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:padding="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="В корзину" />
 
             </LinearLayout>
 

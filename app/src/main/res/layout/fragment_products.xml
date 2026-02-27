@@ -6,155 +6,125 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/background"
-    android:padding="16dp">
+    android:padding="12dp">
 
-    <!-- Заголовок с тенью -->
+    <!-- Заголовок, поиск и меню в одной строке -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="20dp">
+        android:layout_marginBottom="12dp">
 
         <TextView
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Каталог товаров"
-            android:textSize="26sp"
+            android:text="Каталог"
+            android:textSize="22sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
-            android:letterSpacing="0.02" />
+            android:layout_marginEnd="12dp" />
 
-        <!-- Иконка фильтра (опционально) -->
-        <ImageView
-            android:id="@+id/ivFilter"
-            android:layout_width="40dp"
+        <!-- Компактная строка поиска -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="0dp"
             android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:visibility="gone"
-            android:contentDescription="Фильтр" />
+            android:layout_weight="1"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/border_gray"
+            app:strokeWidth="0.5dp">
 
-    </LinearLayout>
-
-    <!-- Карточка поиска и фильтров -->
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="2dp"
-        app:cardBackgroundColor="@color/card_bg"
-        app:strokeColor="@color/border_gray"
-        app:strokeWidth="1dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <!-- Строка поиска с иконкой -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="12dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="8dp">
+                android:paddingStart="12dp"
+                android:paddingEnd="8dp">
 
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="12dp" />
-
-                <com.google.android.material.textfield.TextInputEditText
+                <EditText
                     android:id="@+id/etSearch"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:hint="Название, артикул, описание..."
+                    android:hint="Поиск"
                     android:background="@android:color/transparent"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:maxLines="1"
                     android:imeOptions="actionSearch"
                     android:textColor="@color/text_primary"
-                   />
+                    android:paddingVertical="8dp" />
+
+                <!-- Иконка меню (три точки) -->
+                <ImageView
+                    android:id="@+id/ivMenu"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_menu"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Меню" />
 
             </LinearLayout>
 
-            <!-- Категории в горизонтальном скролле -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Категории"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:layout_marginBottom="8dp" />
+        </com.google.android.material.card.MaterialCardView>
 
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:scrollbars="none">
+    </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/llCategories"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingBottom="4dp">
+    <!-- Горизонтальный скролл категорий (компактный) -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:scrollbars="none">
 
-                    <!-- Категории будут добавляться программно -->
+        <LinearLayout
+            android:id="@+id/llCategories"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="4dp" />
 
-                </LinearLayout>
+    </HorizontalScrollView>
 
-            </HorizontalScrollView>
-
-        </LinearLayout>
-
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Счетчик и сортировка -->
+    <!-- Счетчик и сортировка в одной строке -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="16dp">
+        android:layout_marginBottom="12dp">
 
         <TextView
             android:id="@+id/tvTotalProducts"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Всего: 0 товаров"
-            android:textSize="14sp"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold" />
+            android:text="Найдено 0 товаров"
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary" />
 
-        <!-- Сортировка (опционально) -->
+        <!-- Сортировка -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSort"
             android:layout_width="wrap_content"
-            android:layout_height="32dp"
+            android:layout_height="28dp"
             android:text="Сортировка"
-            android:textSize="12sp"
-            android:paddingHorizontal="12dp"
+            android:textSize="11sp"
+            android:paddingHorizontal="10dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            app:cornerRadius="8dp"
+            app:cornerRadius="14dp"
             app:backgroundTint="@color/light_gray"
             app:strokeColor="@color/border_gray"
-            app:strokeWidth="1dp"
+            app:strokeWidth="0.5dp"
             android:textColor="@color/text_primary"
-            style="@style/Widget.Material3.Button.OutlinedButton" />
+            style="@style/Widget.Material3.Button.TextButton" />
 
     </LinearLayout>
 
-    <!-- Список товаров -->
+    <!-- Список товаров - GridLayoutManager с 2 колонками -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewProducts"
         android:layout_width="match_parent"
@@ -163,19 +133,5 @@
         android:clipToPadding="false"
         android:paddingBottom="16dp"
         android:overScrollMode="never" />
-
-    <!-- Floating Action Button для добавления товара (опционально) -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabAdd"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end|bottom"
-        android:layout_margin="16dp"
-        android:src="@drawable/ic_add"
-        app:backgroundTint="@color/accent_orange"
-        app:tint="@android:color/white"
-        app:fabSize="normal"
-        android:visibility="gone"
-        android:contentDescription="Добавить товар" />
 
 </LinearLayout>
