@@ -111,9 +111,9 @@ class ProfileFragment : Fragment() {
         val editItem = menu.findItem(R.id.action_edit_profile)
         editItem?.isVisible = (currentRoleId != 4)
 
-        // Показываем "Продажи" для всех ролей, но можно скрыть для гостей если нужно
-        // val salesItem = menu.findItem(R.id.action_settings)
-        // salesItem?.isVisible = (currentRoleId != 4)
+        // Показываем "Управление пользователями" только для администратора (роль 1)
+        val userManagementItem = menu.findItem(R.id.action_user_management)
+        userManagementItem?.isVisible = (currentRoleId == 1)
 
         super.onCreateOptionsMenu(menu, inflater)
     }
@@ -136,8 +136,21 @@ class ProfileFragment : Fragment() {
                 openCategories()
                 true
             }
+            R.id.action_user_management -> {  // УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ
+                openUserManagement()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    // Новый метод для открытия управления пользователями
+    private fun openUserManagement() {
+        val userManagementFragment = UserManagementFragment()
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, userManagementFragment)
+            .addToBackStack("userManagement")
+            .commit()
     }
 
     // МЕТОД для открытия категорий
