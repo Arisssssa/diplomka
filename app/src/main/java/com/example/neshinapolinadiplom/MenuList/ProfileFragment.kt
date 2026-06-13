@@ -41,13 +41,12 @@ class ProfileFragment : Fragment() {
     private lateinit var newsAdapter: NewsAdapter
     private val newsList = mutableListOf<NewsItem>()
     private var isRefreshing = false
+    private var currentUserId = -1
 
-    // Регистрация для получения результата из Activity редактирования
     private val editProfileResult = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            // Данные были обновлены, перезагружаем профиль
             loadProfileData()
             loadUserNews()
             Toast.makeText(requireContext(), "Данные профиля обновлены", Toast.LENGTH_SHORT).show()
@@ -69,52 +68,39 @@ class ProfileFragment : Fragment() {
 
         sessionManager = SessionManager(requireContext())
         prefs = requireActivity().getSharedPreferences("user_session", Context.MODE_PRIVATE)
+        currentUserId = sessionManager.getUserId()
 
-        // Настраиваем Toolbar
         (requireActivity() as AppCompatActivity).setSupportActionBar(binding.toolbar)
         (requireActivity() as AppCompatActivity).supportActionBar?.setDisplayHomeAsUpEnabled(false)
-
-        // Устанавливаем заголовок
         binding.toolbar.title = "#Arisssssa"
 
         binding.btnLogout.setOnClickListener {
             showLogoutDialog()
         }
 
-        // Настройка SwipeRefresh
         binding.swipeRefreshLayout.setOnRefreshListener {
             loadProfileData()
             loadUserNews()
         }
 
-        // Настройка RecyclerView для ленты
         setupNewsRecyclerView()
-
         loadProfileData()
         loadUserNews()
     }
 
     override fun onResume() {
         super.onResume()
-        // При возвращении на фрагмент обновляем данные
         loadProfileData()
         loadUserNews()
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.profile_menu, menu)
-
-        // Загружаем роль пользователя из сессии
         currentRoleId = sessionManager.getRoleId()
-
-        // Скрываем "Редактировать" для роли 4 (гость)
         val editItem = menu.findItem(R.id.action_edit_profile)
         editItem?.isVisible = (currentRoleId != 4)
-
-        // Показываем "Управление пользователями" только для администратора (роль 1)
         val userManagementItem = menu.findItem(R.id.action_user_management)
         userManagementItem?.isVisible = (currentRoleId == 1)
-
         super.onCreateOptionsMenu(menu, inflater)
     }
 
@@ -128,15 +114,15 @@ class ProfileFragment : Fragment() {
                 openFullProfile()
                 true
             }
-            R.id.action_settings -> {  // ПРОДАЖИ
+            R.id.action_settings -> {
                 openSales()
                 true
             }
-            R.id.action_categories -> {  // КАТЕГОРИИ
+            R.id.action_categories -> {
                 openCategories()
                 true
             }
-            R.id.action_user_management -> {  // УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ
+            R.id.action_user_management -> {
                 openUserManagement()
                 true
             }
@@ -144,7 +130,6 @@ class ProfileFragment : Fragment() {
         }
     }
 
-    // Новый метод для открытия управления пользователями
     private fun openUserManagement() {
         val userManagementFragment = UserManagementFragment()
         parentFragmentManager.beginTransaction()
@@ -153,7 +138,6 @@ class ProfileFragment : Fragment() {
             .commit()
     }
 
-    // МЕТОД для открытия категорий
     private fun openCategories() {
         val categoriesFragment = CategoriesFragment()
         parentFragmentManager.beginTransaction()
@@ -162,7 +146,6 @@ class ProfileFragment : Fragment() {
             .commit()
     }
 
-    // НОВЫЙ МЕТОД для открытия продаж
     private fun openSales() {
         val salesFragment = SalesFragment()
         parentFragmentManager.beginTransaction()
@@ -174,8 +157,8 @@ class ProfileFragment : Fragment() {
     private fun setupNewsRecyclerView() {
         newsAdapter = NewsAdapter(
             newsList = newsList,
-            onLikeClick = { newsId, liked ->
-                toggleLike(newsId, liked)
+            onLikeClick = { newsId, isCurrentlyLiked ->
+                toggleLike(newsId, isCurrentlyLiked)
             },
             onCommentClick = { newsId ->
                 openCommentFragment(newsId)
@@ -185,7 +168,11 @@ class ProfileFragment : Fragment() {
             },
             onImageClick = { imageUrl ->
                 showFullScreenImageDialog(imageUrl)
-            }
+            },
+            onDeleteClick = { newsId ->
+                deleteNews(newsId)
+            },
+            currentUserId = currentUserId
         )
 
         binding.recyclerProfileFeed.apply {
@@ -260,17 +247,14 @@ class ProfileFragment : Fragment() {
         val userId = sessionManager.getUserId()
         currentRoleId = sessionManager.getRoleId()
 
-        // Проверяем роль
         if (currentRoleId == 4) {
             Toast.makeText(requireContext(), "Доступ запрещен для гостей", Toast.LENGTH_SHORT).show()
             return
         }
 
         val intent = if (currentRoleId == 1) {
-            // Администратор - полное редактирование
             Intent(requireContext(), EditFullProfileActivity::class.java)
         } else {
-            // Роли 2, 3 - только личная информация
             Intent(requireContext(), EditProfileActivity::class.java)
         }
 
@@ -306,16 +290,11 @@ class ProfileFragment : Fragment() {
 
     private fun loadProfileData() {
         val userId = sessionManager.getUserId()
-
         if (userId == -1) {
             performLogout()
             return
         }
-
-        // Сначала показываем данные из сессии (быстрая загрузка)
         displayDataFromSession()
-
-        // Затем загружаем полные данные из БД
         loadFullProfileDataFromDb(userId)
     }
 
@@ -325,7 +304,6 @@ class ProfileFragment : Fragment() {
         val email = sessionManager.getUserEmail()
         val login = sessionManager.getUserLogin()
 
-        // Отображаем быстрые данные из сессии
         val fullName = if (firstName.isNotEmpty() || lastName.isNotEmpty()) {
             "$lastName $firstName".trim()
         } else {
@@ -364,8 +342,6 @@ class ProfileFragment : Fragment() {
                 if (rs.next()) {
                     val position = rs.getString("position") ?: rs.getString("role_name") ?: "Не указано"
                     val department = rs.getString("department") ?: "Не указано"
-
-                    // Сохраняем роль
                     currentRoleId = rs.getInt("role_id")
 
                     profile = ProfileData(
@@ -455,11 +431,7 @@ class ProfileFragment : Fragment() {
 
     private fun loadUserNews() {
         val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            return
-        }
-
+        if (userId == -1) return
         if (isRefreshing) return
 
         isRefreshing = true
@@ -483,7 +455,7 @@ class ProfileFragment : Fragment() {
                         END as is_liked
                     FROM news n
                     JOIN users u ON n.user_id = u.id
-                    WHERE n.user_id = ?  -- ТОЛЬКО новости текущего пользователя
+                    WHERE n.user_id = ?
                     ORDER BY n.created_at DESC
                     LIMIT 20
                 """)
@@ -503,31 +475,6 @@ class ProfileFragment : Fragment() {
                         "image"
                     }
 
-                    val validMediaUrl = if (!mediaUrl.isNullOrEmpty()) {
-                        when {
-                            mediaUrl.startsWith("content://") -> {
-                                try {
-                                    val uri = Uri.parse(mediaUrl)
-                                    requireContext().contentResolver.openInputStream(uri)?.close()
-                                    mediaUrl
-                                } catch (e: Exception) {
-                                    findAlternativePathForContentUri(mediaUrl) ?: mediaUrl
-                                }
-                            }
-                            mediaUrl.startsWith("/") -> {
-                                val file = File(mediaUrl)
-                                if (file.exists()) {
-                                    mediaUrl
-                                } else {
-                                    findMediaFile(mediaUrl) ?: mediaUrl
-                                }
-                            }
-                            else -> mediaUrl
-                        }
-                    } else {
-                        ""
-                    }
-
                     val news = NewsItem(
                         id = rs.getInt("id"),
                         userId = rs.getInt("user_id"),
@@ -535,7 +482,7 @@ class ProfileFragment : Fragment() {
                         authorEmail = rs.getString("author_email") ?: "",
                         title = rs.getString("title") ?: "",
                         content = rs.getString("content") ?: "",
-                        mediaUrl = validMediaUrl,
+                        mediaUrl = mediaUrl,
                         mediaType = mediaType,
                         createdAt = rs.getTimestamp("created_at") ?: java.sql.Timestamp(System.currentTimeMillis()),
                         likesCount = rs.getInt("likes_count"),
@@ -573,119 +520,189 @@ class ProfileFragment : Fragment() {
         }
     }
 
-    private fun findAlternativePathForContentUri(contentUri: String): String? {
-        try {
-            val uri = Uri.parse(contentUri)
-            val projection = arrayOf(android.provider.MediaStore.MediaColumns.DATA)
-            val cursor = requireContext().contentResolver.query(
-                uri, projection, null, null, null
-            )
+    // ============ ИСПРАВЛЕННАЯ ЛОГИКА ЛАЙКОВ ============
 
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val columnIndex = it.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DATA)
-                    val filePath = it.getString(columnIndex)
-                    if (!filePath.isNullOrEmpty() && File(filePath).exists()) {
-                        return filePath
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            // Игнорируем ошибку
-        }
-        return null
-    }
-
-    private fun findMediaFile(filePath: String): String? {
-        if (filePath.startsWith("content://")) {
-            return filePath
-        }
-
-        val fileName = File(filePath).name
-        val possiblePaths = listOf(
-            filePath,
-            "/storage/emulated/0/DCIM/Camera/$fileName",
-            "/storage/emulated/0/Pictures/$fileName",
-            "/storage/emulated/0/Download/$fileName",
-            "/storage/emulated/0/Movies/$fileName",
-            requireContext().getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)?.path + "/" + fileName,
-            requireContext().getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)?.path + "/" + fileName,
-            requireContext().filesDir.path + "/" + fileName
-        )
-
-        for (path in possiblePaths) {
-            val file = File(path)
-            if (file.exists()) {
-                return path
-            }
-        }
-
-        return null
-    }
-
-    private fun toggleLike(newsId: Int, liked: Boolean) {
+    private fun toggleLike(newsId: Int, isCurrentlyLiked: Boolean) {
         val userId = sessionManager.getUserId()
         if (userId == -1) {
             Toast.makeText(requireContext(), "Войдите, чтобы ставить лайки", Toast.LENGTH_SHORT).show()
             return
         }
 
+        // Оптимистичное обновление UI
+        updateNewsItemLikeState(newsId, !isCurrentlyLiked)
+
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
-                if (liked) {
-                    val deleteStmt = conn.prepareStatement(
-                        "DELETE FROM news_likes WHERE news_id = ? AND user_id = ?"
-                    )
-                    deleteStmt.setInt(1, newsId)
-                    deleteStmt.setInt(2, userId)
-                    deleteStmt.executeUpdate()
-
-                    val updateStmt = conn.prepareStatement(
-                        "UPDATE news SET likes_count = likes_count - 1 WHERE id = ? AND likes_count > 0"
-                    )
-                    updateStmt.setInt(1, newsId)
-                    updateStmt.executeUpdate()
+                if (isCurrentlyLiked) {
+                    removeLike(conn, newsId, userId)
                 } else {
-                    val insertStmt = conn.prepareStatement(
-                        "INSERT IGNORE INTO news_likes (news_id, user_id) VALUES (?, ?)"
-                    )
-                    insertStmt.setInt(1, newsId)
-                    insertStmt.setInt(2, userId)
-                    insertStmt.executeUpdate()
-
-                    if (insertStmt.updateCount > 0) {
-                        val updateStmt = conn.prepareStatement(
-                            "UPDATE news SET likes_count = likes_count + 1 WHERE id = ?"
-                        )
-                        updateStmt.setInt(1, newsId)
-                        updateStmt.executeUpdate()
-                    }
+                    addLike(conn, newsId, userId)
                 }
 
+                val actualLikesCount = getLikesCount(conn, newsId)
+                val actualIsLiked = isNewsLikedByUser(conn, newsId, userId)
                 conn.close()
 
                 withContext(Dispatchers.Main) {
-                    updateNewsItem(newsId, !liked)
+                    updateNewsItemWithActualData(newsId, actualLikesCount, actualIsLiked)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    updateNewsItemLikeState(newsId, isCurrentlyLiked)
+                }
             }
         }
     }
 
-    private fun updateNewsItem(newsId: Int, isLikedNow: Boolean) {
-        val index = newsList.indexOfFirst { it.id == newsId }
+    private fun addLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
+        val checkStmt = conn.prepareStatement("SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?")
+        checkStmt.setInt(1, newsId)
+        checkStmt.setInt(2, userId)
+        val rs = checkStmt.executeQuery()
 
+        if (!rs.next()) {
+            val insertStmt = conn.prepareStatement(
+                "INSERT INTO news_likes (news_id, user_id) VALUES (?, ?)"
+            )
+            insertStmt.setInt(1, newsId)
+            insertStmt.setInt(2, userId)
+            insertStmt.executeUpdate()
+            insertStmt.close()
+
+            val updateStmt = conn.prepareStatement(
+                "UPDATE news SET likes_count = likes_count + 1 WHERE id = ?"
+            )
+            updateStmt.setInt(1, newsId)
+            updateStmt.executeUpdate()
+            updateStmt.close()
+        }
+        checkStmt.close()
+    }
+
+    private fun removeLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
+        val deleteStmt = conn.prepareStatement(
+            "DELETE FROM news_likes WHERE news_id = ? AND user_id = ?"
+        )
+        deleteStmt.setInt(1, newsId)
+        deleteStmt.setInt(2, userId)
+        val deleted = deleteStmt.executeUpdate()
+        deleteStmt.close()
+
+        if (deleted > 0) {
+            val updateStmt = conn.prepareStatement(
+                "UPDATE news SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = ?"
+            )
+            updateStmt.setInt(1, newsId)
+            updateStmt.executeUpdate()
+            updateStmt.close()
+        }
+    }
+
+    private fun getLikesCount(conn: java.sql.Connection, newsId: Int): Int {
+        val stmt = conn.prepareStatement("SELECT likes_count FROM news WHERE id = ?")
+        stmt.setInt(1, newsId)
+        val rs = stmt.executeQuery()
+        val count = if (rs.next()) rs.getInt("likes_count") else 0
+        stmt.close()
+        return count
+    }
+
+    private fun isNewsLikedByUser(conn: java.sql.Connection, newsId: Int, userId: Int): Boolean {
+        val stmt = conn.prepareStatement(
+            "SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?"
+        )
+        stmt.setInt(1, newsId)
+        stmt.setInt(2, userId)
+        val rs = stmt.executeQuery()
+        val exists = rs.next()
+        stmt.close()
+        return exists
+    }
+
+    private fun updateNewsItemLikeState(newsId: Int, isLiked: Boolean) {
+        val index = newsList.indexOfFirst { it.id == newsId }
         if (index != -1) {
             val news = newsList[index]
+            val delta = if (isLiked && !news.isLiked) 1 else if (!isLiked && news.isLiked) -1 else 0
             val updatedNews = news.copy(
-                likesCount = if (isLikedNow) news.likesCount + 1 else news.likesCount - 1,
-                isLiked = isLikedNow
+                likesCount = (news.likesCount + delta).coerceAtLeast(0),
+                isLiked = isLiked
             )
             newsList[index] = updatedNews
             newsAdapter.updateNewsItem(index, updatedNews)
+        }
+    }
+
+    private fun updateNewsItemWithActualData(newsId: Int, actualLikesCount: Int, actualIsLiked: Boolean) {
+        val index = newsList.indexOfFirst { it.id == newsId }
+        if (index != -1) {
+            val news = newsList[index]
+            val updatedNews = news.copy(
+                likesCount = actualLikesCount,
+                isLiked = actualIsLiked
+            )
+            newsList[index] = updatedNews
+            newsAdapter.updateNewsItem(index, updatedNews)
+        }
+    }
+
+    // ============ УДАЛЕНИЕ НОВОСТИ ============
+
+    private fun deleteNews(newsId: Int) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Удаление новости")
+            .setMessage("Вы уверены, что хотите удалить эту новость?")
+            .setPositiveButton("Удалить") { _, _ ->
+                performDeleteNews(newsId)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun performDeleteNews(newsId: Int) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                val deleteLikesStmt = conn.prepareStatement("DELETE FROM news_likes WHERE news_id = ?")
+                deleteLikesStmt.setInt(1, newsId)
+                deleteLikesStmt.executeUpdate()
+                deleteLikesStmt.close()
+
+                val deleteNewsStmt = conn.prepareStatement("DELETE FROM news WHERE id = ?")
+                deleteNewsStmt.setInt(1, newsId)
+                val rowsDeleted = deleteNewsStmt.executeUpdate()
+                deleteNewsStmt.close()
+
+                conn.close()
+
+                withContext(Dispatchers.Main) {
+                    if (rowsDeleted > 0) {
+                        val index = newsList.indexOfFirst { it.id == newsId }
+                        if (index != -1) {
+                            newsList.removeAt(index)
+                            newsAdapter.updateList(newsList.toList())
+                            Toast.makeText(requireContext(), "Новость удалена", Toast.LENGTH_SHORT).show()
+                        }
+
+                        if (newsList.isEmpty()) {
+                            binding.textEmptyFeed.visibility = View.VISIBLE
+                        }
+                    } else {
+                        Toast.makeText(requireContext(), "Ошибка при удалении", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

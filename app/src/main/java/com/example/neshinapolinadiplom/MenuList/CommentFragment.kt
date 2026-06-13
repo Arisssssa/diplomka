@@ -16,6 +16,9 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.sql.DriverManager
+import java.text.SimpleDateFormat
+import java.util.*
+import java.sql.Timestamp
 
 class CommentFragment : Fragment() {
 
@@ -24,6 +27,7 @@ class CommentFragment : Fragment() {
     private lateinit var prefs: android.content.SharedPreferences
     private var newsId: Int = -1
     private lateinit var commentsAdapter: CommentsAdapter
+    private val samaraTimeZone = TimeZone.getTimeZone("Europe/Samara")
 
     companion object {
         private const val ARG_NEWS_ID = "news_id"
@@ -52,7 +56,6 @@ class CommentFragment : Fragment() {
 
         prefs = requireActivity().getSharedPreferences("user_session", Context.MODE_PRIVATE)
 
-        // Инициализация RecyclerView
         commentsAdapter = CommentsAdapter()
         binding.recyclerViewComments.apply {
             layoutManager = LinearLayoutManager(requireContext())
@@ -72,7 +75,6 @@ class CommentFragment : Fragment() {
     }
 
     private fun setupUI() {
-        // Проверяем, залогинен ли пользователь
         val isLoggedIn = prefs.getBoolean("is_logged_in", false)
         if (!isLoggedIn) {
             binding.inputComment.visibility = View.GONE
@@ -88,15 +90,12 @@ class CommentFragment : Fragment() {
         }
 
         val userId = prefs.getInt("user_id", -1)
-        // Получаем ФИО из SharedPreferences
         val firstName = prefs.getString("first_name", "") ?: ""
         val lastName = prefs.getString("last_name", "") ?: ""
 
-        // Формируем отображаемое имя
         val displayName = if (firstName.isNotEmpty() && lastName.isNotEmpty()) {
             "$firstName $lastName"
         } else {
-            // Если нет ФИО, используем логин
             prefs.getString("login", "Аноним") ?: "Аноним"
         }
 
@@ -106,9 +105,9 @@ class CommentFragment : Fragment() {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
-                // Вставляем комментарий
+                // Используем NOW() на сервере, он вернет время сервера БД
                 val stmt = conn.prepareStatement(
-                    "INSERT INTO comments (news_id, user_id, content) VALUES (?, ?, ?)",
+                    "INSERT INTO comments (news_id, user_id, content, created_at) VALUES (?, ?, ?, NOW())",
                     java.sql.Statement.RETURN_GENERATED_KEYS
                 )
                 stmt.setInt(1, newsId)
@@ -116,21 +115,35 @@ class CommentFragment : Fragment() {
                 stmt.setString(3, content)
                 stmt.executeUpdate()
 
-                // Получаем ID нового комментария
                 val rs = stmt.generatedKeys
                 var commentId = -1
                 if (rs.next()) {
                     commentId = rs.getInt(1)
                 }
 
-                // Получаем время создания комментария
-                val timeStmt = conn.prepareStatement("SELECT created_at FROM comments WHERE id = ?")
+                // Получаем время в правильной временной зоне (Самара)
+                val timeStmt = conn.prepareStatement(
+                    "SELECT CONVERT_TZ(created_at, @@session.time_zone, 'Europe/Samara') as samara_time FROM comments WHERE id = ?"
+                )
                 timeStmt.setInt(1, commentId)
                 val timeRs = timeStmt.executeQuery()
-                var createdAt: java.sql.Timestamp? = null
+                var createdAt: Timestamp? = null
                 if (timeRs.next()) {
-                    createdAt = timeRs.getTimestamp("created_at")
+                    val samaraTimeStr = timeRs.getString("samara_time")
+                    if (samaraTimeStr != null) {
+                        createdAt = Timestamp.valueOf(samaraTimeStr)
+                    } else {
+                        // Fallback: берем как есть
+                        val fallbackStmt = conn.prepareStatement("SELECT created_at FROM comments WHERE id = ?")
+                        fallbackStmt.setInt(1, commentId)
+                        val fallbackRs = fallbackStmt.executeQuery()
+                        if (fallbackRs.next()) {
+                            createdAt = fallbackRs.getTimestamp("created_at")
+                        }
+                        fallbackStmt.close()
+                    }
                 }
+                timeStmt.close()
 
                 // Обновляем счетчик комментариев
                 val updateStmt = conn.prepareStatement(
@@ -138,6 +151,7 @@ class CommentFragment : Fragment() {
                 )
                 updateStmt.setInt(1, newsId)
                 updateStmt.executeUpdate()
+                updateStmt.close()
 
                 conn.close()
 
@@ -145,29 +159,27 @@ class CommentFragment : Fragment() {
                     binding.etComment.text?.clear()
                     binding.btnSendComment.isEnabled = true
 
-                    // Добавляем новый комментарий в список
                     if (commentId != -1 && createdAt != null) {
                         val newComment = CommentItem(
                             id = commentId,
                             newsId = newsId,
                             userId = userId,
-                            authorName = displayName, // Используем ФИО
+                            authorName = displayName,
                             content = content,
                             createdAt = createdAt
                         )
                         commentsAdapter.addComment(newComment)
-
-                        // Прокручиваем к последнему комментарию
                         binding.recyclerViewComments.scrollToPosition(commentsAdapter.itemCount - 1)
-
-                        // Скрываем текст "Нет комментариев"
                         binding.textEmpty.visibility = View.GONE
+                    } else {
+                        // Если не получили время, перезагружаем все комментарии
+                        loadComments()
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Ошибка отправки комментария", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "Ошибка отправки комментария: ${e.message}", Toast.LENGTH_SHORT).show()
                     binding.btnSendComment.isEnabled = true
                 }
             }
@@ -180,13 +192,15 @@ class CommentFragment : Fragment() {
         GlobalScope.launch(Dispatchers.IO) {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
-                // Обновляем запрос, чтобы получить ФИО или логин
+
+                // Получаем комментарии с временем в Самарской временной зоне
                 val stmt = conn.prepareStatement("""
-                    SELECT c.*, 
+                    SELECT c.id, c.news_id, c.user_id, c.content,
                            COALESCE(
                                NULLIF(CONCAT(u.first_name, ' ', u.last_name), ' '),
                                u.login
-                           ) as author_name
+                           ) as author_name,
+                           CONVERT_TZ(c.created_at, '+00:00', 'Europe/Samara') as created_at_samara
                     FROM comments c
                     JOIN users u ON c.user_id = u.id
                     WHERE c.news_id = ?
@@ -198,16 +212,26 @@ class CommentFragment : Fragment() {
                 val comments = mutableListOf<CommentItem>()
 
                 while (rs.next()) {
+                    val samaraTime = rs.getString("created_at_samara")
+                    val createdAt = if (samaraTime != null) {
+                        Timestamp.valueOf(samaraTime)
+                    } else {
+                        // Fallback
+                        Timestamp(System.currentTimeMillis())
+                    }
+
                     comments.add(CommentItem(
                         id = rs.getInt("id"),
                         newsId = rs.getInt("news_id"),
                         userId = rs.getInt("user_id"),
                         authorName = rs.getString("author_name"),
                         content = rs.getString("content"),
-                        createdAt = rs.getTimestamp("created_at")
+                        createdAt = createdAt
                     ))
                 }
 
+                rs.close()
+                stmt.close()
                 conn.close()
 
                 withContext(Dispatchers.Main) {
@@ -224,7 +248,7 @@ class CommentFragment : Fragment() {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     binding.progressBar.visibility = View.GONE
-                    Toast.makeText(requireContext(), "Ошибка загрузки комментариев", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "Ошибка загрузки комментариев: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -235,4 +259,3 @@ class CommentFragment : Fragment() {
         _binding = null
     }
 }
-

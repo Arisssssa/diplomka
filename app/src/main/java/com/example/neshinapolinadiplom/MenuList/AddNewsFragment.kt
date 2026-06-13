@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.LayoutInflater
@@ -35,16 +36,31 @@ class AddNewsFragment : Fragment() {
         if (success && currentPhotoUri != null) {
             selectedMediaUris.add(currentPhotoUri!!)
             Toast.makeText(requireContext(), "Фото добавлено", Toast.LENGTH_SHORT).show()
+            // TODO: Добавить превью фото в UI
+        } else {
+            Toast.makeText(requireContext(), "Не удалось сделать фото", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Launcher для галереи
+    // Launcher для галереи (поддержка фото и видео)
     private val galleryLauncher = registerForActivityResult(
-        ActivityResultContracts.GetMultipleContents()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            selectedMediaUris.addAll(uris)
-            Toast.makeText(requireContext(), "Добавлено ${uris.size} файлов", Toast.LENGTH_SHORT).show()
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val data = result.data
+            if (data?.clipData != null) {
+                val count = data.clipData?.itemCount ?: 0
+                for (i in 0 until count) {
+                    data.clipData?.getItemAt(i)?.uri?.let { uri ->
+                        selectedMediaUris.add(uri)
+                    }
+                }
+                Toast.makeText(requireContext(), "Добавлено $count файлов", Toast.LENGTH_SHORT).show()
+            } else if (data?.data != null) {
+                selectedMediaUris.add(data.data!!)
+                Toast.makeText(requireContext(), "Добавлен 1 файл", Toast.LENGTH_SHORT).show()
+            }
+            // TODO: Добавить превью в UI
         }
     }
 
@@ -62,17 +78,14 @@ class AddNewsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Кнопка "Добавить медиа"
         binding.btnAddMedia.setOnClickListener {
             showMediaSelectionDialog()
         }
 
-        // Кнопка "Назад"
         binding.btnBack.setOnClickListener {
             requireActivity().supportFragmentManager.popBackStack()
         }
 
-        // Кнопка "Опубликовать"
         binding.btnPublish.setOnClickListener {
             publishNews()
         }
@@ -93,38 +106,44 @@ class AddNewsFragment : Fragment() {
     }
 
     private fun openCamera() {
-        // Проверяем разрешения для камеры
-        val permissions = arrayOf(
-            Manifest.permission.CAMERA,
-            Manifest.permission.WRITE_EXTERNAL_STORAGE
-        )
+        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.CAMERA)
+        } else {
+            arrayOf(
+                Manifest.permission.CAMERA,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        }
 
         if (hasPermissions(*permissions)) {
             val photoFile = createImageFile()
             currentPhotoUri = FileProvider.getUriForFile(
                 requireContext(),
-                "${requireContext().packageName}.provider",
+                "${requireContext().packageName}.fileprovider", // ✅ исправлено!
                 photoFile
             )
             cameraLauncher.launch(currentPhotoUri)
         } else {
-            // Запрашиваем разрешения
             requestCameraPermission.launch(permissions)
         }
     }
 
     private fun openGallery() {
-        // Проверяем разрешение для галереи
-        val permission = Manifest.permission.READ_EXTERNAL_STORAGE
+        val permission = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                Manifest.permission.READ_MEDIA_IMAGES
+            }
+            else -> Manifest.permission.READ_EXTERNAL_STORAGE
+        }
 
         if (hasPermissions(permission)) {
-            val intent = Intent(Intent.ACTION_GET_CONTENT)
-            intent.type = "*/*"
-            intent.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
-            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            galleryLauncher.launch(intent.toString())
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            galleryLauncher.launch(intent)
         } else {
-            // Запрашиваем разрешение
             requestGalleryPermission.launch(permission)
         }
     }
@@ -177,15 +196,13 @@ class AddNewsFragment : Fragment() {
             return
         }
 
-        // Здесь логика сохранения новости в БД вместе с медиафайлами
-        Toast.makeText(requireContext(), "Новость опубликована!", Toast.LENGTH_SHORT).show()
+        // TODO: Сохранить новость с медиафайлами
+        Toast.makeText(requireContext(), "Новость опубликована! Файлов: ${selectedMediaUris.size}", Toast.LENGTH_SHORT).show()
 
-        // Очищаем поля
         binding.etTitle.text?.clear()
         binding.etContent.text?.clear()
         selectedMediaUris.clear()
 
-        // Возвращаемся назад
         requireActivity().supportFragmentManager.popBackStack()
     }
 

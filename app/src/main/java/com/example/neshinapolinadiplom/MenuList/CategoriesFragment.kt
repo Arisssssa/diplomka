@@ -1,7 +1,5 @@
 package com.example.neshinapolinadiplom.MenuList
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
@@ -47,7 +45,6 @@ class CategoriesFragment : Fragment() {
     private var selectedImageUri: Uri? = null
     private var currentSortOrder = SortOrder.NAME_ASC
     private var currentFilter = ""
-    private var selectedCategory: Category? = null
 
     private enum class SortOrder {
         NAME_ASC, NAME_DESC, DATE_ASC, DATE_DESC
@@ -55,11 +52,17 @@ class CategoriesFragment : Fragment() {
 
     private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         selectedImageUri = uri
-        dialogBinding?.imagePreview?.let {
-            Glide.with(this)
-                .load(uri)
-                .placeholder(R.drawable.placeholder_category)
-                .into(it)
+        dialogBinding?.imagePreview?.let { imagePreview ->
+            if (uri != null) {
+                Glide.with(this)
+                    .load(uri)
+                    .placeholder(R.drawable.placeholder_category)
+                    .error(R.drawable.placeholder_category)
+                    .centerCrop()
+                    .into(imagePreview)
+            } else {
+                imagePreview.setImageResource(R.drawable.placeholder_category)
+            }
         }
     }
 
@@ -79,7 +82,7 @@ class CategoriesFragment : Fragment() {
         setupToolbar()
         setupSearch()
         setupSortButton()
-        setupActionButtons()
+        setupAddButton()
         setupRecyclerView()
 
         loadCategories()
@@ -109,58 +112,28 @@ class CategoriesFragment : Fragment() {
         }
     }
 
-    private fun setupActionButtons() {
-        // Кнопка добавления (только для ролей 1 и 3)
+    private fun setupAddButton() {
         if (currentRoleId == 1 || currentRoleId == 3) {
             binding.buttonAdd.visibility = View.VISIBLE
             binding.buttonAdd.setOnClickListener {
                 showAddEditDialog(null)
             }
-
-            // Показываем панель действий
-            binding.actionPanel.visibility = View.VISIBLE
-
-            // Кнопки редактирования и удаления пока неактивны
-            binding.buttonEdit.isEnabled = false
-            binding.buttonDelete.isEnabled = false
-            binding.buttonEdit.alpha = 0.5f
-            binding.buttonDelete.alpha = 0.5f
-
-            binding.buttonEdit.setOnClickListener {
-                selectedCategory?.let { category ->
-                    showAddEditDialog(category)
-                } ?: Toast.makeText(requireContext(), "Сначала выберите категорию", Toast.LENGTH_SHORT).show()
-            }
-
-            binding.buttonDelete.setOnClickListener {
-                selectedCategory?.let { category ->
-                    showDeleteDialog(category)
-                } ?: Toast.makeText(requireContext(), "Сначала выберите категорию", Toast.LENGTH_SHORT).show()
-            }
         } else {
             binding.buttonAdd.visibility = View.GONE
-            binding.actionPanel.visibility = View.GONE
         }
     }
 
     private fun setupRecyclerView() {
         adapter = CategoryAdapter(
             categories = filteredCategories,
-            onItemClick = { category ->
-                // Выбираем категорию
-                selectedCategory = category
-
-                // Активируем кнопки
-                if (currentRoleId == 1 || currentRoleId == 3) {
-                    binding.buttonEdit.isEnabled = true
-                    binding.buttonDelete.isEnabled = true
-                    binding.buttonEdit.alpha = 1.0f
-                    binding.buttonDelete.alpha = 1.0f
-                }
-
-                Toast.makeText(requireContext(), "Выбрано: ${category.name}", Toast.LENGTH_SHORT).show()
+            onEditClick = { category ->
+                showAddEditDialog(category)
+            },
+            onDeleteClick = { category ->
+                showDeleteDialog(category)
             }
         )
+        adapter.setRoleId(currentRoleId)
 
         binding.recyclerViewCategories.apply {
             layoutManager = GridLayoutManager(requireContext(), 2)
@@ -207,16 +180,7 @@ class CategoriesFragment : Fragment() {
             SortOrder.DATE_DESC -> filtered.sortedByDescending { it.createdAt }
         })
 
-        adapter.notifyDataSetChanged()
-
-        // Сбрасываем выбранную категорию
-        selectedCategory = null
-        if (currentRoleId == 1 || currentRoleId == 3) {
-            binding.buttonEdit.isEnabled = false
-            binding.buttonDelete.isEnabled = false
-            binding.buttonEdit.alpha = 0.5f
-            binding.buttonDelete.alpha = 0.5f
-        }
+        adapter.updateList(filteredCategories)
     }
 
     private fun showAddEditDialog(category: Category?) {
@@ -224,19 +188,35 @@ class CategoriesFragment : Fragment() {
         selectedImageUri = null
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(if (category == null) "Добавить категорию" else "Редактировать категорию")
+            .setTitle(if (category == null) "➕ Добавить категорию" else "✏️ Редактировать категорию")
             .setView(dialogBinding!!.root)
             .setPositiveButton("Сохранить", null)
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton("Отмена") { dialog, _ ->
+                dialog.dismiss()
+                selectedImageUri = null
+            }
             .show()
 
         if (category != null) {
             dialogBinding!!.editTextName.setText(category.name)
+            // Загружаем существующее изображение
             if (!category.imageUrl.isNullOrEmpty()) {
-                Glide.with(this)
-                    .load(category.imageUrl)
-                    .placeholder(R.drawable.placeholder_category)
-                    .into(dialogBinding!!.imagePreview)
+                val file = File(category.imageUrl)
+                if (file.exists()) {
+                    Glide.with(this)
+                        .load(file)
+                        .placeholder(R.drawable.placeholder_category)
+                        .error(R.drawable.placeholder_category)
+                        .centerCrop()
+                        .into(dialogBinding!!.imagePreview)
+                } else {
+                    Glide.with(this)
+                        .load(category.imageUrl)
+                        .placeholder(R.drawable.placeholder_category)
+                        .error(R.drawable.placeholder_category)
+                        .centerCrop()
+                        .into(dialogBinding!!.imagePreview)
+                }
             }
         }
 
@@ -255,17 +235,18 @@ class CategoriesFragment : Fragment() {
             if (category == null) {
                 addCategory(name)
             } else {
-                updateCategory(category.id, name)
+                updateCategory(category.id, name, category.imageUrl)
             }
 
             dialog.dismiss()
+            selectedImageUri = null
         }
     }
 
     private fun showDeleteDialog(category: Category) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Удаление категории")
-            .setMessage("Вы уверены, что хотите удалить категорию \"${category.name}\"?")
+            .setTitle("🗑️ Удаление категории")
+            .setMessage("Вы уверены, что хотите удалить категорию \"${category.name}\"?\n\n⚠️ ВНИМАНИЕ: Категории с новостями нельзя удалить.")
             .setPositiveButton("Удалить") { _, _ ->
                 deleteCategory(category.id)
             }
@@ -274,7 +255,7 @@ class CategoriesFragment : Fragment() {
     }
 
     private fun addCategory(name: String) {
-        binding.progressBar.visibility = View.VISIBLE
+        showProgress(true)
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -297,28 +278,39 @@ class CategoriesFragment : Fragment() {
                 conn.close()
 
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Категория добавлена", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "✅ Категория добавлена", Toast.LENGTH_SHORT).show()
                     loadCategories()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "❌ Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
-    private fun updateCategory(id: Int, name: String) {
-        binding.progressBar.visibility = View.VISIBLE
+    private fun updateCategory(id: Int, name: String, oldImageUrl: String?) {
+        showProgress(true)
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
 
                 if (selectedImageUri != null) {
+                    // Новое изображение выбрано
                     val imagePath = saveImageToStorage(selectedImageUri!!)
+
+                    // Удаляем старое изображение если оно существует
+                    if (!oldImageUrl.isNullOrEmpty()) {
+                        val oldFile = File(oldImageUrl)
+                        if (oldFile.exists()) {
+                            oldFile.delete()
+                        }
+                    }
+
                     val stmt = conn.prepareStatement(
                         "UPDATE categories SET name = ?, image_url = ? WHERE id = ?"
                     )
@@ -328,6 +320,7 @@ class CategoriesFragment : Fragment() {
                     stmt.executeUpdate()
                     stmt.close()
                 } else {
+                    // Обновляем только имя
                     val stmt = conn.prepareStatement(
                         "UPDATE categories SET name = ? WHERE id = ?"
                     )
@@ -340,21 +333,22 @@ class CategoriesFragment : Fragment() {
                 conn.close()
 
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Категория обновлена", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "✅ Категория обновлена", Toast.LENGTH_SHORT).show()
                     loadCategories()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "❌ Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
     private fun deleteCategory(id: Int) {
-        binding.progressBar.visibility = View.VISIBLE
+        showProgress(true)
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -371,14 +365,25 @@ class CategoriesFragment : Fragment() {
 
                 if (newsCount > 0) {
                     withContext(Dispatchers.Main) {
-                        binding.progressBar.visibility = View.GONE
+                        showProgress(false)
                         Toast.makeText(requireContext(),
-                            "Нельзя удалить: в категории $newsCount новостей",
+                            "❌ Нельзя удалить категорию: в ней $newsCount новостей",
                             Toast.LENGTH_LONG).show()
                     }
                     conn.close()
                     return@launch
                 }
+
+                // Получаем путь к изображению перед удалением
+                val getImageStmt = conn.prepareStatement("SELECT image_url FROM categories WHERE id = ?")
+                getImageStmt.setInt(1, id)
+                val imageRs = getImageStmt.executeQuery()
+                var imagePath: String? = null
+                if (imageRs.next()) {
+                    imagePath = imageRs.getString("image_url")
+                }
+                imageRs.close()
+                getImageStmt.close()
 
                 // Удаляем категорию
                 val stmt = conn.prepareStatement("DELETE FROM categories WHERE id = ?")
@@ -387,24 +392,37 @@ class CategoriesFragment : Fragment() {
                 stmt.close()
                 conn.close()
 
+                // Удаляем файл изображения
+                if (!imagePath.isNullOrEmpty()) {
+                    val file = File(imagePath)
+                    if (file.exists()) {
+                        file.delete()
+                    }
+                }
+
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Категория удалена", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "✅ Категория удалена", Toast.LENGTH_SHORT).show()
                     loadCategories()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "❌ Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
     private fun saveImageToStorage(uri: Uri): String {
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
         val fileName = "category_$timestamp.jpg"
-        val file = File(requireContext().filesDir, fileName)
+        val categoryDir = File(requireContext().filesDir, "categories")
+        if (!categoryDir.exists()) {
+            categoryDir.mkdirs()
+        }
+        val file = File(categoryDir, fileName)
 
         requireContext().contentResolver.openInputStream(uri)?.use { inputStream ->
             FileOutputStream(file).use { outputStream ->
@@ -416,7 +434,7 @@ class CategoriesFragment : Fragment() {
     }
 
     private fun loadCategories() {
-        binding.progressBar.visibility = View.VISIBLE
+        showProgress(true)
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -443,16 +461,28 @@ class CategoriesFragment : Fragment() {
                     categories.addAll(loadedCategories)
                     filterAndSort()
 
-                    binding.progressBar.visibility = View.GONE
+                    showProgress(false)
                     binding.textEmpty.visibility = if (categories.isEmpty()) View.VISIBLE else View.GONE
+
+                    if (categories.isEmpty()) {
+                        binding.textEmpty.text = "📂 Нет категорий\nНажмите + чтобы добавить"
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    Toast.makeText(requireContext(), "Ошибка загрузки", Toast.LENGTH_SHORT).show()
+                    showProgress(false)
+                    Toast.makeText(requireContext(), "❌ Ошибка загрузки: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+    }
+
+    private fun showProgress(show: Boolean) {
+        if (show) {
+            binding.progressBar.visibility = View.VISIBLE
+        } else {
+            binding.progressBar.visibility = View.GONE
         }
     }
 

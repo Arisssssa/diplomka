@@ -1,4 +1,3 @@
-// Создаем новый файл CommentsAdapter.kt
 package com.example.neshinapolinadiplom.MenuList
 
 import android.view.LayoutInflater
@@ -9,12 +8,21 @@ import com.example.neshinapolinadiplom.R
 import com.example.neshinapolinadiplom.databinding.ItemCommentBinding
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.time.Duration.Companion.milliseconds
+import java.sql.Timestamp
 
 class CommentsAdapter : RecyclerView.Adapter<CommentsAdapter.CommentViewHolder>() {
 
     private val comments = mutableListOf<CommentItem>()
-    private val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+    private val samaraTimeZone = TimeZone.getTimeZone("Europe/Samara")
+    private val fullDateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).apply {
+        timeZone = samaraTimeZone
+    }
+    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).apply {
+        timeZone = samaraTimeZone
+    }
+    private val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).apply {
+        timeZone = samaraTimeZone
+    }
 
     fun updateComments(newComments: List<CommentItem>) {
         comments.clear()
@@ -44,22 +52,37 @@ class CommentsAdapter : RecyclerView.Adapter<CommentsAdapter.CommentViewHolder>(
         fun bind(comment: CommentItem) {
             binding.textAuthor.text = comment.authorName
             binding.textContent.text = comment.content
-
-            // Форматируем время
-            val timeText = getTimeAgo(comment.createdAt.time)
-            binding.textTime.text = timeText
+            binding.textTime.text = formatTime(comment.createdAt)
         }
 
-        private fun getTimeAgo(timestamp: Long): String {
-            val now = System.currentTimeMillis()
-            val diff = now - timestamp
+        private fun formatTime(timestamp: Timestamp): String {
+            val calendar = Calendar.getInstance(samaraTimeZone)
+            calendar.timeInMillis = timestamp.time
+
+            val now = Calendar.getInstance(samaraTimeZone)
+            val today = now.get(Calendar.DAY_OF_YEAR)
+            val currentYear = now.get(Calendar.YEAR)
+
+            val commentDay = calendar.get(Calendar.DAY_OF_YEAR)
+            val commentYear = calendar.get(Calendar.YEAR)
 
             return when {
-                diff < 60000 -> "только что"
-                diff < 3600000 -> "${diff / 60000} мин назад"
-                diff < 86400000 -> "${diff / 3600000} ч назад"
-                diff < 2592000000 -> "${diff / 86400000} д назад"
-                else -> dateFormat.format(Date(timestamp))
+                commentYear == currentYear && commentDay == today -> {
+                    // Сегодня - показываем только время
+                    "сегодня в ${timeFormat.format(timestamp)}"
+                }
+                commentYear == currentYear && commentDay == today - 1 -> {
+                    // Вчера
+                    "вчера в ${timeFormat.format(timestamp)}"
+                }
+                commentYear == currentYear -> {
+                    // В этом году, но не сегодня/вчера
+                    "${dateFormat.format(timestamp)} в ${timeFormat.format(timestamp)}"
+                }
+                else -> {
+                    // Другие годы
+                    fullDateFormat.format(timestamp)
+                }
             }
         }
     }

@@ -366,6 +366,7 @@ class AddNewsActivity : AppCompatActivity() {
         }
     }
 
+    // ✅ ИСПРАВЛЕНО: изменен authority с .provider на .fileprovider
     private fun openCamera() {
         if (!hasPermission(Manifest.permission.CAMERA)) {
             Toast.makeText(this, "Разрешение на камеру не предоставлено", Toast.LENGTH_SHORT).show()
@@ -376,7 +377,7 @@ class AddNewsActivity : AppCompatActivity() {
             val photoFile = createImageFile()
             val photoUri = FileProvider.getUriForFile(
                 this,
-                "${packageName}.provider",
+                "${packageName}.fileprovider",  // ✅ ИСПРАВЛЕНО!
                 photoFile
             )
             currentPhotoUri = photoUri
@@ -387,6 +388,7 @@ class AddNewsActivity : AppCompatActivity() {
         }
     }
 
+    // ✅ ИСПРАВЛЕНО: изменен authority с .provider на .fileprovider
     private fun openVideoCamera() {
         if (!hasPermission(Manifest.permission.CAMERA)) {
             Toast.makeText(this, "Разрешение на камеру не предоставлено", Toast.LENGTH_SHORT).show()
@@ -401,7 +403,7 @@ class AddNewsActivity : AppCompatActivity() {
             val videoFile = createVideoFile()
             val videoUri = FileProvider.getUriForFile(
                 this,
-                "${packageName}.provider",
+                "${packageName}.fileprovider",  // ✅ ИСПРАВЛЕНО!
                 videoFile
             )
             currentPhotoUri = videoUri

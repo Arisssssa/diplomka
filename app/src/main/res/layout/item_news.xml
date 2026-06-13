@@ -86,6 +86,7 @@
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:layout_centerInParent="true"
+                    android:src="@drawable/ic_play"
                     android:visibility="gone" />
 
                 <!-- Кнопка воспроизведения видео -->
@@ -104,7 +105,7 @@
 
         </androidx.cardview.widget.CardView>
 
-        <!-- Кнопки -->
+        <!-- Кнопки действий -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -156,6 +157,19 @@
                 app:iconPadding="0dp"
                 app:iconSize="20dp"
                 app:icon="@drawable/ic_share" />
+
+            <!-- Кнопка удаления - будет видна только для своих новостей -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonDelete"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:visibility="gone"
+                android:text=""
+                app:iconPadding="0dp"
+                app:iconSize="20dp"
+                app:icon="@drawable/ic_delete"
+                 />
 
         </LinearLayout>
 
