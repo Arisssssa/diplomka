@@ -27,14 +27,16 @@
                 android:layout_weight="1"
                 android:text="Автор"
                 android:textSize="14sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <TextView
                 android:id="@+id/textTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="10:30"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textColor="#757575" />
 
         </LinearLayout>
@@ -47,7 +49,9 @@
             android:layout_marginBottom="8dp"
             android:text="Заголовок"
             android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end" />
 
         <!-- Текст -->
         <TextView
@@ -56,7 +60,9 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:text="Текст новости..."
-            android:textSize="14sp" />
+            android:textSize="14sp"
+            android:maxLines="3"
+            android:ellipsize="end" />
 
         <!-- Медиа (автоматическая высота) -->
         <androidx.cardview.widget.CardView
@@ -75,18 +81,19 @@
                 <ImageView
                     android:id="@+id/imageNews"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:adjustViewBounds="true"
+                    android:layout_height="200dp"
                     android:scaleType="centerCrop"
                     android:src="@drawable/placeholder_image" />
 
                 <!-- Иконка play для видео -->
                 <ImageView
                     android:id="@+id/imagePlayIcon"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_centerInParent="true"
                     android:src="@drawable/ic_play"
+                    android:background="@drawable/bg_circle_dark"
+                    android:padding="10dp"
                     android:visibility="gone" />
 
                 <!-- Кнопка воспроизведения видео -->
@@ -98,9 +105,9 @@
                     android:layout_alignParentEnd="true"
                     android:layout_margin="8dp"
                     android:text="Воспроизвести"
+                    android:textSize="12sp"
                     android:visibility="gone"
-                    style="@style/Widget.Material3.Button.OutlinedButton" />
-
+                    style="@style/Widget.Material3.Button.TextButton" />
             </RelativeLayout>
 
         </androidx.cardview.widget.CardView>
@@ -110,66 +117,107 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:layout_marginTop="4dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonLike"
+            <!-- Лайк -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:text=""
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:icon="@drawable/ic_like_outline" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginEnd="16dp">
 
-            <TextView
-                android:id="@+id/textLikesCount"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonLike"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:padding="6dp"
+                    app:icon="@drawable/ic_like_outline"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/gray" />
+
+                <TextView
+                    android:id="@+id/textLikesCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="0"
+                    android:textSize="12sp"
+                    android:textColor="#757575" />
+
+            </LinearLayout>
+
+            <!-- Комментарий -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="0"
-                android:textSize="12sp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginEnd="16dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonComment"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonComment"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:padding="6dp"
+                    app:icon="@drawable/ic_comment"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/gray" />
+
+                <TextView
+                    android:id="@+id/textCommentsCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="0"
+                    android:textSize="12sp"
+                    android:textColor="#757575" />
+
+            </LinearLayout>
+
+            <!-- Удаление - теперь перед поделиться -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:text=""
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:icon="@drawable/ic_comment" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginEnd="16dp">
 
-            <TextView
-                android:id="@+id/textCommentsCount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="0"
-                android:textSize="12sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonDelete"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:padding="6dp"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_delete"
+                    app:iconSize="20dp"
+                    app:iconTint="@android:color/holo_red_dark" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonShare"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:text=""
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:icon="@drawable/ic_share" />
+            </LinearLayout>
 
-            <!-- Кнопка удаления - будет видна только для своих новостей -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonDelete"
-                android:layout_width="wrap_content"
+            <!-- Поделиться - теперь справа от удаления -->
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:visibility="gone"
-                android:text=""
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:icon="@drawable/ic_delete"
-                 />
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonShare"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:padding="6dp"
+                    app:icon="@drawable/ic_share"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/gray" />
+
+            </LinearLayout>
 
         </LinearLayout>
 

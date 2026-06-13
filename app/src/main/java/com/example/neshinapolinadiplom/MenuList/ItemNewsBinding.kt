@@ -3,6 +3,7 @@ package com.example.neshinapolinadiplom.MenuList
 import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -14,7 +15,6 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.roundToInt
 
 class NewsViewHolder(
     private val binding: ItemNewsBinding,
@@ -32,7 +32,7 @@ class NewsViewHolder(
 
         // Лайки
         binding.textLikesCount.text = news.likesCount.toString()
-        binding.textCommentsCount.text = "${news.commentsCount}"
+        binding.textCommentsCount.text = news.commentsCount.toString()
 
         // Настройка иконки лайка
         if (news.isLiked) {
@@ -60,10 +60,8 @@ class NewsViewHolder(
                     news.mediaUrl.contains(".webm")
 
             if (isVideo) {
-                // Для видео
                 showVideoContent(news)
             } else {
-                // Для изображений
                 showImageContent(news)
             }
         } else {
@@ -99,7 +97,13 @@ class NewsViewHolder(
     private fun showVideoContent(news: NewsItem) {
         binding.imageNews.visibility = View.VISIBLE
         binding.imagePlayIcon.visibility = View.VISIBLE
-        binding.btnPlayVideo.visibility = View.VISIBLE
+
+        // Скрываем btnPlayVideo если он существует (через try-catch)
+        try {
+            binding.btnPlayVideo.visibility = View.GONE
+        } catch (e: Exception) {
+            // Кнопки нет, игнорируем
+        }
 
         // Создаем превью из первого кадра видео
         news.mediaUrl?.let { createVideoThumbnail(it) }
@@ -109,15 +113,12 @@ class NewsViewHolder(
         layoutParams.height = dpToPx(280)
         binding.cardMedia.layoutParams = layoutParams
 
-        // Обработчики кликов
+        // Обработчики кликов - весь cardMedia кликабельный
         binding.cardMedia.setOnClickListener {
             news.mediaUrl?.let { it1 -> onVideoClick(it1, news.title) }
         }
 
-        binding.btnPlayVideo.setOnClickListener {
-            news.mediaUrl?.let { it1 -> onVideoClick(it1, news.title) }
-        }
-
+        // Иконка play также кликабельна
         binding.imagePlayIcon.setOnClickListener {
             news.mediaUrl?.let { it1 -> onVideoClick(it1, news.title) }
         }
@@ -125,19 +126,27 @@ class NewsViewHolder(
 
     private fun showImageContent(news: NewsItem) {
         binding.imagePlayIcon.visibility = View.GONE
-        binding.btnPlayVideo.visibility = View.GONE
+
+        // Скрываем btnPlayVideo если он существует
+        try {
+            binding.btnPlayVideo.visibility = View.GONE
+        } catch (e: Exception) {
+            // Кнопки нет, игнорируем
+        }
+
         binding.imageNews.visibility = View.VISIBLE
 
-        // Загружаем изображение с автоматической высотой
+        // Сбрасываем высоту cardMedia на wrap_content для изображений
+        val layoutParams = binding.cardMedia.layoutParams
+        layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        binding.cardMedia.layoutParams = layoutParams
+
+        // Загружаем изображение
         Glide.with(binding.root.context)
             .load(news.mediaUrl)
             .placeholder(R.drawable.placeholder_image)
             .error(R.drawable.placeholder_image)
-            .override(binding.root.width, binding.root.width) // Максимальная ширина
             .into(binding.imageNews)
-
-        // Автоматическая высота (ImageViews adjustViewBounds=true в XML)
-        // Не нужно вручную менять высоту, adjustViewBounds сделает это автоматически
 
         binding.cardMedia.setOnClickListener {
             news.mediaUrl?.let { it1 -> onImageClick(it1) }
@@ -150,12 +159,16 @@ class NewsViewHolder(
                 val retriever = MediaMetadataRetriever()
 
                 // Пробуем разные способы загрузки
-                if (videoUrl.startsWith("content://") || videoUrl.startsWith("file://")) {
-                    retriever.setDataSource(binding.root.context, android.net.Uri.parse(videoUrl))
-                } else if (videoUrl.startsWith("/")) {
-                    retriever.setDataSource(videoUrl)
-                } else {
-                    retriever.setDataSource(videoUrl, HashMap())
+                when {
+                    videoUrl.startsWith("content://") || videoUrl.startsWith("file://") -> {
+                        retriever.setDataSource(binding.root.context, android.net.Uri.parse(videoUrl))
+                    }
+                    videoUrl.startsWith("/") -> {
+                        retriever.setDataSource(videoUrl)
+                    }
+                    else -> {
+                        retriever.setDataSource(videoUrl, HashMap())
+                    }
                 }
 
                 val bitmap = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)

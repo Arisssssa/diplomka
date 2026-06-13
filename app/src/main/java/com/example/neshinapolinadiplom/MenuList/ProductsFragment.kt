@@ -1,5 +1,6 @@
 package com.example.neshinapolinadiplom.MenuList
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -8,8 +9,6 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.Animation
-import android.view.animation.AnimationUtils
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -42,11 +41,6 @@ class ProductsFragment : Fragment() {
         NORMAL, EDIT, DELETE
     }
     private var currentMode = Mode.NORMAL
-    private var selectedProductForEdit: Product? = null
-
-    // Анимации
-    private lateinit var shakeAnimation: Animation
-    private lateinit var pulseAnimation: Animation
 
     // Для сортировки
     private enum class SortType {
@@ -67,10 +61,6 @@ class ProductsFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(false)
-
-        // Загружаем анимации
-        shakeAnimation = AnimationUtils.loadAnimation(requireContext(), R.anim.shake)
-        pulseAnimation = AnimationUtils.loadAnimation(requireContext(), R.anim.pulse)
     }
 
     override fun onCreateView(
@@ -95,7 +85,23 @@ class ProductsFragment : Fragment() {
     }
 
     private fun initRecyclerView() {
-        productAdapter = ProductAdapter(filteredProductList, this::onProductClick)
+        productAdapter = ProductAdapter(
+            products = filteredProductList,
+            onItemClick = { product ->
+                // Обычный режим - открываем детали
+                if (!productAdapter.isInEditMode() && !productAdapter.isInDeleteMode()) {
+                    openProductDetails(product)
+                }
+            },
+            onEditClick = { product ->
+                // Режим редактирования - открываем диалог редактирования
+                showEditProductDialog(product)
+            },
+            onDeleteClick = { product ->
+                // Режим удаления - показываем диалог подтверждения
+                showDeleteConfirmationDialog(product)
+            }
+        )
         binding.recyclerViewProducts.apply {
             layoutManager = GridLayoutManager(requireContext(), 2)
             adapter = productAdapter
@@ -103,22 +109,10 @@ class ProductsFragment : Fragment() {
         }
     }
 
-    private fun onProductClick(product: Product) {
-        when (currentMode) {
-            Mode.EDIT -> {
-                // В режиме редактирования открываем окно редактирования
-                selectedProductForEdit = product
-                showEditProductDialog(product)
-            }
-            Mode.DELETE -> {
-                // В режиме удаления показываем диалог подтверждения
-                showDeleteConfirmationDialog(product)
-            }
-            else -> {
-                // В обычном режиме показываем детали или что-то еще
-                Toast.makeText(requireContext(), "Выбран: ${product.name}", Toast.LENGTH_SHORT).show()
-            }
-        }
+    private fun openProductDetails(product: Product) {
+        val intent = Intent(requireContext(), ProductDetailActivity::class.java)
+        intent.putExtra("product", product)
+        startActivity(intent)
     }
 
     private fun setupSearch() {
@@ -187,9 +181,10 @@ class ProductsFragment : Fragment() {
 
     private fun enterEditMode() {
         currentMode = Mode.EDIT
+        productAdapter.enterEditMode()
         binding.modeBar.visibility = View.VISIBLE
         binding.modeBar.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.accent_orange))
-        binding.tvModeInfo.text = "Режим редактирования: выберите товар для изменения"
+        binding.tvModeInfo.text = "✏️ Режим редактирования: нажмите на товар для изменения"
         binding.ivModeIcon.setImageResource(R.drawable.ic_edit)
         binding.ivModeIcon.visibility = View.VISIBLE
         Toast.makeText(requireContext(), "Режим редактирования включен", Toast.LENGTH_SHORT).show()
@@ -197,14 +192,11 @@ class ProductsFragment : Fragment() {
 
     private fun enterDeleteMode() {
         currentMode = Mode.DELETE
+        productAdapter.startShakeAnimation()
         binding.modeBar.visibility = View.VISIBLE
         binding.modeBar.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.error_red))
-        binding.tvModeInfo.text = "Режим удаления: выберите товар для удаления"
+        binding.tvModeInfo.text = "🗑️ Режим удаления: нажмите на товар для удаления"
         binding.ivModeIcon.visibility = View.VISIBLE
-
-        // Запускаем анимацию для всех карточек
-        productAdapter.startShakeAnimation()
-
         Toast.makeText(requireContext(), "Режим удаления включен", Toast.LENGTH_SHORT).show()
     }
 
@@ -212,14 +204,14 @@ class ProductsFragment : Fragment() {
         when (currentMode) {
             Mode.EDIT -> {
                 currentMode = Mode.NORMAL
+                productAdapter.exitEditMode()
                 binding.modeBar.visibility = View.GONE
                 Toast.makeText(requireContext(), "Режим редактирования выключен", Toast.LENGTH_SHORT).show()
             }
             Mode.DELETE -> {
                 currentMode = Mode.NORMAL
-                binding.modeBar.visibility = View.GONE
-                // Останавливаем анимацию
                 productAdapter.stopShakeAnimation()
+                binding.modeBar.visibility = View.GONE
                 Toast.makeText(requireContext(), "Режим удаления выключен", Toast.LENGTH_SHORT).show()
             }
             else -> {}
@@ -231,7 +223,7 @@ class ProductsFragment : Fragment() {
         dialog.setOnProductAddedListener { newProduct ->
             productList.add(0, newProduct)
             filterProducts()
-            Toast.makeText(requireContext(), "Товар добавлен", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "✅ Товар добавлен", Toast.LENGTH_SHORT).show()
         }
         dialog.show(parentFragmentManager, AddProductDialogFragment.TAG)
     }
@@ -240,14 +232,12 @@ class ProductsFragment : Fragment() {
         val dialog = EditProductDialogFragment.newInstance(product)
         dialog.setOnProductUpdatedListener(object : EditProductDialogFragment.OnProductUpdatedListener {
             override fun onProductUpdated(updatedProduct: Product) {
-                // Обновляем товар в списке
                 val index = productList.indexOfFirst { it.id == updatedProduct.id }
                 if (index != -1) {
                     productList[index] = updatedProduct
                     filterProducts()
-                    Toast.makeText(requireContext(), "Товар обновлен", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "✅ Товар обновлен", Toast.LENGTH_SHORT).show()
                 }
-                // Выходим из режима редактирования
                 exitCurrentMode()
             }
         })
@@ -259,7 +249,7 @@ class ProductsFragment : Fragment() {
 
     private fun showDeleteConfirmationDialog(product: Product) {
         AlertDialog.Builder(requireContext())
-            .setTitle("Удаление товара")
+            .setTitle("🗑️ Удаление товара")
             .setMessage("Вы уверены, что хотите удалить товар \"${product.name}\"?")
             .setPositiveButton("Удалить") { _, _ ->
                 deleteProduct(product)
@@ -284,11 +274,9 @@ class ProductsFragment : Fragment() {
 
                 Handler(Looper.getMainLooper()).post {
                     if (rowsAffected > 0) {
-                        // Удаляем из списка
                         productList.removeAll { it.id == product.id }
                         filterProducts()
 
-                        // Удаляем изображение, если оно есть
                         if (!product.imageUrl.isNullOrEmpty()) {
                             val imageFile = java.io.File(product.imageUrl)
                             if (imageFile.exists()) {
@@ -296,19 +284,17 @@ class ProductsFragment : Fragment() {
                             }
                         }
 
-                        Toast.makeText(requireContext(), "Товар удален", Toast.LENGTH_SHORT).show()
-
-                        // Выходим из режима удаления
+                        Toast.makeText(requireContext(), "✅ Товар удален", Toast.LENGTH_SHORT).show()
                         exitCurrentMode()
                     } else {
-                        Toast.makeText(requireContext(), "Ошибка при удалении товара", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), "❌ Ошибка при удалении товара", Toast.LENGTH_SHORT).show()
                     }
                 }
 
             } catch (e: Exception) {
                 e.printStackTrace()
                 Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "❌ Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
@@ -316,13 +302,13 @@ class ProductsFragment : Fragment() {
 
     private fun showSortDialog() {
         val sortOptions = arrayOf(
-            "По умолчанию",
-            "Название (А-Я)",
-            "Название (Я-А)",
-            "Цена ↑ (по возрастанию)",
-            "Цена ↓ (по убыванию)",
-            "Остаток ↑",
-            "Остаток ↓"
+            "📋 По умолчанию",
+            "🔤 Название (А-Я)",
+            "🔤 Название (Я-А)",
+            "💰 Цена ↑ (по возрастанию)",
+            "💰 Цена ↓ (по убыванию)",
+            "📦 Остаток ↑",
+            "📦 Остаток ↓"
         )
 
         AlertDialog.Builder(requireContext())
@@ -385,7 +371,6 @@ class ProductsFragment : Fragment() {
         chip.setPadding(24, 12, 24, 12)
         chip.textSize = 14f
 
-        // Устанавливаем стиль
         if (isSelected || selectedCategoryId == category.id) {
             chip.setBackgroundResource(R.drawable.bg_category_chip_selected)
             chip.setTextColor(android.graphics.Color.WHITE)
@@ -394,7 +379,6 @@ class ProductsFragment : Fragment() {
             chip.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
         }
 
-        // Обработчик клика
         chip.setOnClickListener {
             selectedCategoryId = if (category.id == 0 || selectedCategoryId == category.id) {
                 null
@@ -448,15 +432,20 @@ class ProductsFragment : Fragment() {
     }
 
     private fun updateProductCounter() {
-        val totalText = if (selectedCategoryId == null && searchQuery.isEmpty()) {
-            "📦 Всего: ${productList.size} товаров"
-        } else if (selectedCategoryId != null && searchQuery.isEmpty()) {
-            val categoryName = categoryList.find { it.id == selectedCategoryId }?.name ?: ""
-            "🏷️ $categoryName: ${filteredProductList.size}"
-        } else if (selectedCategoryId == null && searchQuery.isNotEmpty()) {
-            "🔍 Найдено: ${filteredProductList.size}"
-        } else {
-            "📦 Найдено: ${filteredProductList.size}"
+        val totalText = when {
+            selectedCategoryId != null && searchQuery.isNotEmpty() -> {
+                "🔍 Найдено: ${filteredProductList.size}"
+            }
+            selectedCategoryId != null -> {
+                val categoryName = categoryList.find { it.id == selectedCategoryId }?.name ?: ""
+                "🏷️ $categoryName: ${filteredProductList.size}"
+            }
+            searchQuery.isNotEmpty() -> {
+                "🔍 Найдено: ${filteredProductList.size}"
+            }
+            else -> {
+                "📦 Всего: ${productList.size} товаров"
+            }
         }
         binding.tvTotalProducts.text = totalText
     }

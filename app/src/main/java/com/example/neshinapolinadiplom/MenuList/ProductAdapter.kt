@@ -1,6 +1,5 @@
 package com.example.neshinapolinadiplom.MenuList
 
-import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,20 +14,20 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestOptions
 import com.example.neshinapolinadiplom.R
-import com.example.neshinapolinadiplom.MenuList.ProductDetailActivity  // ВАЖНО: добавьте этот импорт
 import com.example.neshinapolinadiplom.model.Product
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
-
-
 class ProductAdapter(
     private var products: List<Product>,
-    private val onItemClick: (Product) -> Unit  // этот колбэк теперь будет использоваться только для режима удаления
+    private val onItemClick: (Product) -> Unit,
+    private val onEditClick: ((Product) -> Unit)? = null,
+    private val onDeleteClick: ((Product) -> Unit)? = null
 ) : RecyclerView.Adapter<ProductAdapter.ProductViewHolder>() {
 
     private var isShaking = false
+    private var isEditMode = false
     private var selectedPosition = -1
 
     inner class ProductViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -44,43 +43,39 @@ class ProductAdapter(
             itemView.setOnClickListener {
                 val position = adapterPosition
                 if (position != RecyclerView.NO_POSITION) {
-                    if (isShaking) {
-                        // В режиме удаления запускаем анимацию сжатия, затем вызываем колбэк
-                        animateSelection(position)
-                    } else {
-                        // В обычном режиме открываем детали товара
-                        openProductDetails(products[position])
+                    val product = products[position]
+
+                    when {
+                        isEditMode && onEditClick != null -> {
+                            onEditClick?.let { it1 -> it1(product) }
+                        }
+                        isShaking && onDeleteClick != null -> {
+                            animateSelection(position, product)
+                        }
+                        else -> {
+                            onItemClick(product)
+                        }
                     }
                 }
             }
         }
 
-        private fun animateSelection(position: Int) {
-            // Сбрасываем предыдущую выбранную позицию
+        private fun animateSelection(position: Int, product: Product) {
             if (selectedPosition != -1 && selectedPosition != position) {
                 notifyItemChanged(selectedPosition)
             }
 
             selectedPosition = position
 
-            // Анимация сжатия
             val pulseAnimation = AnimationUtils.loadAnimation(itemView.context, R.anim.pulse)
             pulseAnimation.setAnimationListener(object : Animation.AnimationListener {
                 override fun onAnimationStart(animation: Animation) {}
                 override fun onAnimationEnd(animation: Animation) {
-                    // После анимации вызываем колбэк для удаления
-                    onItemClick(products[position])
+                    onDeleteClick?.invoke(product)
                 }
                 override fun onAnimationRepeat(animation: Animation) {}
             })
             itemView.startAnimation(pulseAnimation)
-        }
-
-        private fun openProductDetails(product: Product) {
-            val context = itemView.context
-            val intent = Intent(context, ProductDetailActivity::class.java)
-            intent.putExtra("product", product)
-            context.startActivity(intent)
         }
     }
 
@@ -115,18 +110,15 @@ class ProductAdapter(
         val formattedPrice = formatter.format(product.salePrice.toLong())
         holder.tvPrice.text = "$formattedPrice ₽"
 
-        // Загрузка изображения
         loadProductImage(holder.ivImage, product)
 
-        // Управление анимацией тряски
         if (isShaking) {
             startShakeAnimation(holder.rootView)
         } else {
             holder.rootView.clearAnimation()
         }
 
-        // Подсветка выбранного элемента
-        if (position == selectedPosition) {
+        if (isShaking && position == selectedPosition) {
             holder.rootView.alpha = 0.7f
             holder.rootView.scaleX = 0.95f
             holder.rootView.scaleY = 0.95f
@@ -152,6 +144,8 @@ class ProductAdapter(
 
     fun startShakeAnimation() {
         isShaking = true
+        isEditMode = false
+        selectedPosition = -1
         notifyDataSetChanged()
     }
 
@@ -161,9 +155,25 @@ class ProductAdapter(
         notifyDataSetChanged()
     }
 
+    fun enterEditMode() {
+        isEditMode = true
+        isShaking = false
+        selectedPosition = -1
+        notifyDataSetChanged()
+    }
+
+    fun exitEditMode() {
+        isEditMode = false
+        isShaking = false
+        selectedPosition = -1
+        notifyDataSetChanged()
+    }
+
+    fun isInEditMode(): Boolean = isEditMode
+    fun isInDeleteMode(): Boolean = isShaking
+
     private fun loadProductImage(imageView: ImageView, product: Product) {
         val context = imageView.context
-
         val requestOptions = RequestOptions()
             .transform(RoundedCorners(12))
             .placeholder(R.drawable.placeholder_product)
@@ -171,61 +181,15 @@ class ProductAdapter(
             .centerCrop()
 
         when {
-            // Если есть путь к файлу
             !product.imageUrl.isNullOrEmpty() -> {
                 val imageFile = File(product.imageUrl)
-
-                // Проверяем, существует ли файл
                 if (imageFile.exists()) {
-                    // Загружаем из файла
-                    Glide.with(context)
-                        .load(imageFile)
-                        .apply(requestOptions)
-                        .into(imageView)
-
-                    android.util.Log.d("PRODUCT_IMAGE", "Загружаем из файла: ${product.imageUrl}")
+                    Glide.with(context).load(imageFile).apply(requestOptions).into(imageView)
                 } else {
-                    // Если файл не найден, пробуем загрузить как URL
-                    Glide.with(context)
-                        .load(product.imageUrl)
-                        .apply(requestOptions)
-                        .into(imageView)
-
-                    android.util.Log.d("PRODUCT_IMAGE", "Загружаем как URL: ${product.imageUrl}")
+                    Glide.with(context).load(product.imageUrl).apply(requestOptions).into(imageView)
                 }
             }
-
-            // Тестовые изображения по названию
-            product.name.contains("Фитнес-браслет", ignoreCase = true) -> {
-                Glide.with(context)
-                    .load("https://picsum.photos/id/20/400/400")
-                    .apply(requestOptions)
-                    .into(imageView)
-            }
-
-            product.name.contains("Наушники", ignoreCase = true) -> {
-                Glide.with(context)
-                    .load("https://picsum.photos/id/26/400/400")
-                    .apply(requestOptions)
-                    .into(imageView)
-            }
-
-            product.name.contains("MacBook", ignoreCase = true) -> {
-                Glide.with(context)
-                    .load("https://picsum.photos/id/0/400/400")
-                    .apply(requestOptions)
-                    .into(imageView)
-            }
-
-            product.name.contains("Samsung", ignoreCase = true) -> {
-                Glide.with(context)
-                    .load("https://picsum.photos/id/1/400/400")
-                    .apply(requestOptions)
-                    .into(imageView)
-            }
-
             else -> {
-                // Заглушка по умолчанию
                 imageView.setImageResource(R.drawable.placeholder_product)
             }
         }

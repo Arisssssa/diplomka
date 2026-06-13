@@ -38,6 +38,10 @@ class HomeFragment : Fragment() {
     private val newsList = mutableListOf<NewsItem>()
     private var currentUserId = -1
 
+    companion object {
+        private const val REQUEST_ADD_NEWS = 100
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
         return binding.root
@@ -62,7 +66,6 @@ class HomeFragment : Fragment() {
         newsAdapter = NewsAdapter(
             newsList = newsList,
             onLikeClick = { newsId, isCurrentlyLiked ->
-                // isCurrentlyLiked - текущее состояние лайка (true = уже лайкнут)
                 toggleLike(newsId, isCurrentlyLiked)
             },
             onCommentClick = { newsId ->
@@ -77,6 +80,9 @@ class HomeFragment : Fragment() {
             onDeleteClick = { newsId ->
                 deleteNews(newsId)
             },
+            onItemClick = { news ->
+                openNewsDetailFragment(news)
+            },
             currentUserId = currentUserId
         )
 
@@ -86,152 +92,14 @@ class HomeFragment : Fragment() {
         }
     }
 
-    // ============ ИСПРАВЛЕННАЯ ЛОГИКА ЛАЙКОВ ============
-
-    private fun toggleLike(newsId: Int, isCurrentlyLiked: Boolean) {
-        if (currentUserId == -1) {
-            Toast.makeText(requireContext(), "Войдите, чтобы ставить лайки", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // Сначала обновляем UI оптимистично
-        updateNewsItemLikeState(newsId, !isCurrentlyLiked)
-
-        // Затем отправляем запрос в БД
-        GlobalScope.launch(Dispatchers.IO) {
-            try {
-                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
-
-                if (isCurrentlyLiked) {
-                    // Убираем лайк
-                    removeLike(conn, newsId, currentUserId)
-                } else {
-                    // Ставим лайк
-                    addLike(conn, newsId, currentUserId)
-                }
-
-                // Получаем актуальное количество лайков из БД
-                val actualLikesCount = getLikesCount(conn, newsId)
-
-                // Проверяем актуальное состояние лайка
-                val actualIsLiked = isNewsLikedByUser(conn, newsId, currentUserId)
-
-                conn.close()
-
-                // Обновляем UI с актуальными данными из БД
-                withContext(Dispatchers.Main) {
-                    updateNewsItemWithActualData(newsId, actualLikesCount, actualIsLiked)
-                }
-
-            } catch (e: Exception) {
-                e.printStackTrace()
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
-                    // Откатываем UI при ошибке
-                    updateNewsItemLikeState(newsId, isCurrentlyLiked)
-                }
-            }
-        }
+    private fun openNewsDetailFragment(news: NewsItem) {
+        val detailFragment = NewsDetailFragment.newInstance(news)
+        requireActivity().supportFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, detailFragment)
+            .addToBackStack("news_detail")
+            .commit()
     }
 
-    private fun addLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
-        // Проверяем, нет ли уже лайка
-        val checkStmt = conn.prepareStatement("SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?")
-        checkStmt.setInt(1, newsId)
-        checkStmt.setInt(2, userId)
-        val rs = checkStmt.executeQuery()
-
-        if (!rs.next()) {
-            // Лайка нет - добавляем
-            val insertStmt = conn.prepareStatement(
-                "INSERT INTO news_likes (news_id, user_id) VALUES (?, ?)"
-            )
-            insertStmt.setInt(1, newsId)
-            insertStmt.setInt(2, userId)
-            insertStmt.executeUpdate()
-            insertStmt.close()
-
-            // Обновляем счетчик в таблице news
-            val updateStmt = conn.prepareStatement(
-                "UPDATE news SET likes_count = likes_count + 1 WHERE id = ?"
-            )
-            updateStmt.setInt(1, newsId)
-            updateStmt.executeUpdate()
-            updateStmt.close()
-        }
-        checkStmt.close()
-    }
-
-    private fun removeLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
-        // Удаляем лайк
-        val deleteStmt = conn.prepareStatement(
-            "DELETE FROM news_likes WHERE news_id = ? AND user_id = ?"
-        )
-        deleteStmt.setInt(1, newsId)
-        deleteStmt.setInt(2, userId)
-        val deleted = deleteStmt.executeUpdate()
-        deleteStmt.close()
-
-        if (deleted > 0) {
-            // Обновляем счетчик в таблице news (уменьшаем, но не ниже 0)
-            val updateStmt = conn.prepareStatement(
-                "UPDATE news SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = ?"
-            )
-            updateStmt.setInt(1, newsId)
-            updateStmt.executeUpdate()
-            updateStmt.close()
-        }
-    }
-
-    private fun getLikesCount(conn: java.sql.Connection, newsId: Int): Int {
-        val stmt = conn.prepareStatement("SELECT likes_count FROM news WHERE id = ?")
-        stmt.setInt(1, newsId)
-        val rs = stmt.executeQuery()
-        val count = if (rs.next()) rs.getInt("likes_count") else 0
-        stmt.close()
-        return count
-    }
-
-    private fun isNewsLikedByUser(conn: java.sql.Connection, newsId: Int, userId: Int): Boolean {
-        val stmt = conn.prepareStatement(
-            "SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?"
-        )
-        stmt.setInt(1, newsId)
-        stmt.setInt(2, userId)
-        val rs = stmt.executeQuery()
-        val exists = rs.next()
-        stmt.close()
-        return exists
-    }
-
-    private fun updateNewsItemLikeState(newsId: Int, isLiked: Boolean) {
-        val index = newsList.indexOfFirst { it.id == newsId }
-        if (index != -1) {
-            val news = newsList[index]
-            val delta = if (isLiked && !news.isLiked) 1 else if (!isLiked && news.isLiked) -1 else 0
-            val updatedNews = news.copy(
-                likesCount = (news.likesCount + delta).coerceAtLeast(0),
-                isLiked = isLiked
-            )
-            newsList[index] = updatedNews
-            newsAdapter.updateNewsItem(index, updatedNews)
-        }
-    }
-
-    private fun updateNewsItemWithActualData(newsId: Int, actualLikesCount: Int, actualIsLiked: Boolean) {
-        val index = newsList.indexOfFirst { it.id == newsId }
-        if (index != -1) {
-            val news = newsList[index]
-            val updatedNews = news.copy(
-                likesCount = actualLikesCount,
-                isLiked = actualIsLiked
-            )
-            newsList[index] = updatedNews
-            newsAdapter.updateNewsItem(index, updatedNews)
-        }
-    }
-
-    // Остальные методы (loadNews, deleteNews, и т.д.) остаются без изменений
     private fun openCommentFragment(newsId: Int) {
         val commentFragment = CommentFragment.newInstance(newsId)
         requireActivity().supportFragmentManager.beginTransaction()
@@ -246,12 +114,10 @@ class HomeFragment : Fragment() {
         val mediaController = android.widget.MediaController(requireContext())
         mediaController.setAnchorView(videoView)
 
-        val videoUri = if (videoUrl.startsWith("/")) {
-            Uri.fromFile(File(videoUrl))
-        } else if (videoUrl.startsWith("content://")) {
-            Uri.parse(videoUrl)
-        } else {
-            Uri.parse(videoUrl)
+        val videoUri = when {
+            videoUrl.startsWith("/") -> Uri.fromFile(File(videoUrl))
+            videoUrl.startsWith("content://") -> Uri.parse(videoUrl)
+            else -> Uri.parse(videoUrl)
         }
 
         videoView.setMediaController(mediaController)
@@ -273,12 +139,10 @@ class HomeFragment : Fragment() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_fullscreen_image, null)
         val imageView = dialogView.findViewById<android.widget.ImageView>(R.id.fullscreenImageView)
 
-        val uri = if (imageUrl.startsWith("/")) {
-            Uri.fromFile(File(imageUrl))
-        } else if (imageUrl.startsWith("content://")) {
-            Uri.parse(imageUrl)
-        } else {
-            Uri.parse(imageUrl)
+        val uri = when {
+            imageUrl.startsWith("/") -> Uri.fromFile(File(imageUrl))
+            imageUrl.startsWith("content://") -> Uri.parse(imageUrl)
+            else -> Uri.parse(imageUrl)
         }
 
         Glide.with(requireContext())
@@ -313,10 +177,6 @@ class HomeFragment : Fragment() {
         if (requestCode == REQUEST_ADD_NEWS && resultCode == android.app.Activity.RESULT_OK) {
             loadNews()
         }
-    }
-
-    companion object {
-        private const val REQUEST_ADD_NEWS = 100
     }
 
     private fun loadNews() {
@@ -406,6 +266,127 @@ class HomeFragment : Fragment() {
             }
         }
     }
+
+    // ============ ЛОГИКА ЛАЙКОВ ============
+
+    fun toggleLike(newsId: Int, isCurrentlyLiked: Boolean) {
+        if (currentUserId == -1) {
+            Toast.makeText(requireContext(), "Войдите, чтобы ставить лайки", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        updateNewsItemLikeState(newsId, !isCurrentlyLiked)
+
+        GlobalScope.launch(Dispatchers.IO) {
+            try {
+                val conn = DriverManager.getConnection(Database.URL, Database.USER, Database.PASS)
+
+                if (isCurrentlyLiked) {
+                    removeLike(conn, newsId, currentUserId)
+                } else {
+                    addLike(conn, newsId, currentUserId)
+                }
+
+                val actualLikesCount = getLikesCount(conn, newsId)
+                val actualIsLiked = isNewsLikedByUser(conn, newsId, currentUserId)
+                conn.close()
+
+                withContext(Dispatchers.Main) {
+                    updateNewsItemWithActualData(newsId, actualLikesCount, actualIsLiked)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
+                    updateNewsItemLikeState(newsId, isCurrentlyLiked)
+                }
+            }
+        }
+    }
+
+    private fun addLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
+        val checkStmt = conn.prepareStatement("SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?")
+        checkStmt.setInt(1, newsId)
+        checkStmt.setInt(2, userId)
+        val rs = checkStmt.executeQuery()
+
+        if (!rs.next()) {
+            val insertStmt = conn.prepareStatement("INSERT INTO news_likes (news_id, user_id) VALUES (?, ?)")
+            insertStmt.setInt(1, newsId)
+            insertStmt.setInt(2, userId)
+            insertStmt.executeUpdate()
+            insertStmt.close()
+
+            val updateStmt = conn.prepareStatement("UPDATE news SET likes_count = likes_count + 1 WHERE id = ?")
+            updateStmt.setInt(1, newsId)
+            updateStmt.executeUpdate()
+            updateStmt.close()
+        }
+        checkStmt.close()
+    }
+
+    private fun removeLike(conn: java.sql.Connection, newsId: Int, userId: Int) {
+        val deleteStmt = conn.prepareStatement("DELETE FROM news_likes WHERE news_id = ? AND user_id = ?")
+        deleteStmt.setInt(1, newsId)
+        deleteStmt.setInt(2, userId)
+        val deleted = deleteStmt.executeUpdate()
+        deleteStmt.close()
+
+        if (deleted > 0) {
+            val updateStmt = conn.prepareStatement("UPDATE news SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = ?")
+            updateStmt.setInt(1, newsId)
+            updateStmt.executeUpdate()
+            updateStmt.close()
+        }
+    }
+
+    private fun getLikesCount(conn: java.sql.Connection, newsId: Int): Int {
+        val stmt = conn.prepareStatement("SELECT likes_count FROM news WHERE id = ?")
+        stmt.setInt(1, newsId)
+        val rs = stmt.executeQuery()
+        val count = if (rs.next()) rs.getInt("likes_count") else 0
+        stmt.close()
+        return count
+    }
+
+    private fun isNewsLikedByUser(conn: java.sql.Connection, newsId: Int, userId: Int): Boolean {
+        val stmt = conn.prepareStatement("SELECT id FROM news_likes WHERE news_id = ? AND user_id = ?")
+        stmt.setInt(1, newsId)
+        stmt.setInt(2, userId)
+        val rs = stmt.executeQuery()
+        val exists = rs.next()
+        stmt.close()
+        return exists
+    }
+
+    private fun updateNewsItemLikeState(newsId: Int, isLiked: Boolean) {
+        val index = newsList.indexOfFirst { it.id == newsId }
+        if (index != -1) {
+            val news = newsList[index]
+            val delta = if (isLiked && !news.isLiked) 1 else if (!isLiked && news.isLiked) -1 else 0
+            val updatedNews = news.copy(
+                likesCount = (news.likesCount + delta).coerceAtLeast(0),
+                isLiked = isLiked
+            )
+            newsList[index] = updatedNews
+            newsAdapter.updateNewsItem(index, updatedNews)
+        }
+    }
+
+    private fun updateNewsItemWithActualData(newsId: Int, actualLikesCount: Int, actualIsLiked: Boolean) {
+        val index = newsList.indexOfFirst { it.id == newsId }
+        if (index != -1) {
+            val news = newsList[index]
+            val updatedNews = news.copy(
+                likesCount = actualLikesCount,
+                isLiked = actualIsLiked
+            )
+            newsList[index] = updatedNews
+            newsAdapter.updateNewsItem(index, updatedNews)
+        }
+    }
+
+    // ============ УДАЛЕНИЕ НОВОСТИ ============
 
     private fun deleteNews(newsId: Int) {
         MaterialAlertDialogBuilder(requireContext())
